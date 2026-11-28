@@ -75,3 +75,25 @@ check(module.validate(defaults))
 check(defaults.rules.ud.rp:find('на груди полицейский бейдж',1,true))
 check(defaults.rules.ud.rp:find('{badge_number}',1,true),'The badge number comes from the officer profile')
 check(defaults.rules.takelic.rp:find('реестр лицензий',1,true))
+
+for _,head in ipairs({'pt','unpt'})do
+ local command='/'..head..' 37'
+ check(not defaults.rules[head].enabled)
+ s=setup();s.chat=true;s.chatText=command;s.step();onWindowMessage(0x100,13)
+ check(s.events.onSendCommand(codec.encode(command))~=false,'Default /'..head..' must pass through')
+ s.chat=false;for _=1,4 do s.step(200)end;s.render()
+ check(not s.workspace.studio.manualAction);check(not s.workspace.executor.queue);eq(#s.sent,0)
+ s.commands.pa26();s.render();require('support.ui_routes').chat(s,'commands')
+ s.workspace.studio.manualActionHead=head
+ s.toggle='Обрабатывать эту команду##manual-action-enabled';s.render();s.step(750)
+ local saved=s.savedLibrary()
+ check(saved.settings.manual_actions.rules[head].enabled)
+ eq(saved.settings.manual_actions.rules[head].rp,defaults.rules[head].rp)
+ onScriptTerminate(s.script)
+ s=fixture({productionWindows=true,demo=false,library=saved});s.step()
+ if s.frames[1].condition()then s.commands.pa26();s.step()end
+ offer(s,command)
+ choose(s,true)
+ check(#s.sent>1);eq(s.sent[#s.sent].line,command)
+ onScriptTerminate(s.script)
+end

@@ -76,3 +76,37 @@ local changed=model.copy(s.workspace.library.settings.updates);changed.repositor
 studio:autoSettings('updates',{'settings','updates'},changed);s.step(650)
 eq(s.savedLibrary().settings.updates.repository,'Other/Repo','whole settings autosave must preserve the latest updater settings')
 check(not s.hasLog('Ошибка интерфейса'),table.concat(s.logs,' | '));eq(#s.scopes,0);onScriptTerminate(s.script)
+
+-- The reorganized page queues every action for the main loop.
+local update
+local new=module.new
+module.new=function(env)update=new(env);return update end
+s=fixture({demo=true});module.new=new
+s.step();s.page('binds')
+s.click='Обновления PA##pa26-updates';s.render();eq(s.click,nil)
+local actions={}
+local function record(action)
+    check(not s.rendererContext,'Updater operation was called from the renderer')
+    actions[#actions+1]=action
+end
+update.tick=function()end
+update.check=function()record('check')end
+update.download=function()record('download')end
+update.cancel=function()record('cancel')end
+update.env.platform={openBackups=function()record('backups')end}
+s.authorPresets.start=function(_,kind)record(kind)end
+for _,row in ipairs({
+    {'Проверить обновления##updates-check','check','idle'},
+    {'Скачать и установить после выхода##updates-download','download','available',candidate},
+    {'Отменить отложенное обновление##updates-cancel','cancel','waiting',nil,{mode='Prepare'}},
+    {'Обновить бинд-лист с GitHub##author-binds','binds','idle'},
+    {'Обновить настройки с GitHub##author-settings','settings','idle'},
+    {'Открыть резервные копии и отчёты##updates-backups','backups','idle'},
+})do
+    update.phase,update.candidate,update.job=row[3],row[4],row[5]
+    local before=#actions
+    s.click=row[1];s.render();eq(s.click,nil)
+    eq(#actions,before)
+    s.step(100);eq(#actions,before+1);eq(actions[#actions],row[2])
+end
+check(not s.hasLog('Ошибка интерфейса'));eq(#s.scopes,0);onScriptTerminate(s.script)

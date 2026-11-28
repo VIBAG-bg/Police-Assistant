@@ -215,21 +215,29 @@ function Workspace:process()
     end
     local binding=pending.binding or model.find(self.library,pending.id)
     if not binding then self.status='Сценарий не найден.'; self:notifyRequest(pending); self.env.openReturn(pending.returnTo); return end
-    local snapshot,err=self:snapshot(binding,pending)
+    local rc=binding.rp_context
+    local rpContext=rc and require 'pa26_rp_context'
     local source,contextStamp
-    if snapshot and binding.rp_context then
-        source=self.env.bindingContext and self.env.bindingContext(binding,snapshot.target)or{}
+    if rc and rc.stance then
+        source=self.env.bindingContext and self.env.bindingContext(binding,nil,pending.wheelScope)or{wheelScope=pending.wheelScope}
+    end
+    local requirementsBinding=source and rpContext.stanceBinding(binding,source)or binding
+    local snapshot,err=self:snapshot(requirementsBinding,pending)
+    if snapshot and rc then
+        if not source or rc.vehicle or rc.contact_phase then
+            source=self.env.bindingContext and self.env.bindingContext(binding,snapshot.target,pending.wheelScope)or source or{}
+        end
         if pending.variantStamp and self.env.bindingContextValid and not self.env.bindingContextValid(pending.variantStamp,snapshot.target)then
             self.status='Транспорт изменился, выберите вариант заново.';self:notifyRequest(pending);return
         end
-        local resolved,why,choice=require('pa26_rp_context').resolve(binding,source,pending.rpChoice)
+        local resolved,why,choice=rpContext.resolve(binding,source,pending.rpChoice)
         if choice then
             if self.studio then self.studio.bindingVariant={request=model.copy(pending),stamp=model.copy(source),binding=model.copy(binding),snapshot=snapshot,codec=self.env.codec,rpSettings=model.copy(self.library.rp_text)};self.env.openConfirm()end
             return
         end
         if not resolved then self.status=why;self:notifyRequest(pending);return end
         binding=resolved
-        if binding.rp_context.vehicle or binding.rp_context.contact_phase then contextStamp=model.copy(source)end
+        if rc.vehicle or rc.contact_phase or rc.stance then contextStamp=model.copy(source)end
     end
     local plan
     if snapshot then plan,err=binder.compile(binding,snapshot,pending.args,self.env.codec,math.random,

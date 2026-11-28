@@ -34,7 +34,7 @@ function M.freeId(nextId,used,reserved)
 end
 
 function M.prepare(payload,lib)
- local out=model.copy(lib);local previous=require('pa26_author_rp').previous
+ local out=model.copy(lib);local catalog=require 'pa26_author_rp';local previous=catalog.previous
  local changes={updated={},added={},preserved=#lib.bindings};local used,commands,keys,reserved={},{},{},{}
  for _,b in ipairs(lib.bindings)do
   used[b.id]=true;for _,c in ipairs(model.bindingCommands(b))do commands[c]=true end
@@ -42,10 +42,11 @@ function M.prepare(payload,lib)
  end
  for _,b in ipairs(payload.bindings)do reserved[b.id]=true end
  for _,incoming in ipairs(payload.bindings)do
-  local reference=ref(incoming);local stock=previous[reference];local found
+  local reference=ref(incoming);local stock=previous[reference];local recent=catalog.previous0472[reference];local found
   for _,b in ipairs(out.bindings)do
    local candidate=b.author_ref==reference or not b.author_ref and stock and b.id==stock.id
    if candidate and((b.script==incoming.script and equal(b.rp_context,incoming.rp_context))or
+       b.author_ref==reference and recent and b.script==recent.script and equal(b.rp_context,recent.rp_context)or
        stock and b.script==stock.script and b.rp_context==nil)then found=b;break end
   end
   if found then

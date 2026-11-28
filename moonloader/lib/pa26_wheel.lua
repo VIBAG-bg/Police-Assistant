@@ -3,6 +3,7 @@
 local core=require 'pa26_core'
 local model=require 'pa26_bindings'
 local binder=require 'pa26_binder'
+local rpContext=require 'pa26_rp_context'
 local M={HOVER_MS=110}
 local tau=2*math.pi
 local definitions={
@@ -143,8 +144,9 @@ function M.build(lib,revision,includeAlerts,serviceState)
     if includeAlerts then for _,item in ipairs(M.procedureItems(lib))do if item.wheel_visible then
         place(item)
     end end end
+    local stance={wheelScope=scope}
     for _,b in ipairs(lib.bindings) do if b.wheel_visible then
-        local req=binder.requirements(b)
+        local req=binder.requirements(rpContext.stanceBinding(b,stance))
         local item={id=b.id,name=b.name,binding=model.copy(b),needsTarget=req.target,category=M.groupFor(b,profile)}
         out.byId[b.id]=item; local cat=out.byCategory[item.category]
         cat.items[#cat.items+1]=item

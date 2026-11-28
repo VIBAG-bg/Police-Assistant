@@ -84,7 +84,7 @@
       },
       "quick": true,
       "target_required": false,
-      "script": "/me {gender:активировал|активировала} бортовой терминал {department} и {gender:открыл|открыла} актуальную сводку лиц, находящихся в федеральном розыске.\n@wait(1000)\n/wanted",
+      "script": "/me {gender:активировал|активировала} бортовой компьютер {department} и {gender:открыл|открыла} актуальную сводку лиц, находящихся в федеральном розыске.\n@wait(1000)\n/wanted",
       "wheel_car_visible": true,
       "wheel_visible": true,
       "stat": "none",
@@ -99,7 +99,11 @@
       "wheel_car_group": "wanted",
       "wheel_car_extra_groups": [],
       "author_ref": "A03",
-      "wheel_extra_groups": {}
+      "wheel_extra_groups": {},
+      "rp_context": {
+        "stance": "foot_car",
+        "foot_script": "/me {gender:достал|достала} служебный планшет {department} и {gender:открыл|открыла} актуальную сводку лиц, находящихся в федеральном розыске.\n@wait(1000)\n/wanted"
+      }
     },
     {
       "command_alias": "",
@@ -1195,7 +1199,7 @@
       },
       "quick": true,
       "target_required": true,
-      "script": "/me {gender:открыл|открыла} на планшете карточку розыска гражданина, {gender:указал|указала} причину закрытия дела и {gender:удалил|удалила} ориентировку.\n@wait(1200)\n/do Ориентировка на {select_name} снята с базы розыска {department}.\n@wait(800)\n/clear {select_id}",
+      "script": "/me {gender:открыл|открыла} на бортовом компьютере {department} карточку розыска гражданина, {gender:указал|указала} причину закрытия дела и {gender:удалил|удалила} ориентировку.\n@wait(1200)\n/do Ориентировка на {select_name} снята с базы розыска {department}.\n@wait(800)\n/clear {select_id}",
       "wheel_car_visible": true,
       "wheel_visible": true,
       "stat": "none",
@@ -1209,7 +1213,9 @@
       "category": "Розыск и штрафы",
       "wheel_car_group": "wanted",
       "rp_context": {
-        "identity": true
+        "identity": true,
+        "stance": "foot_car",
+        "foot_script": "/me {gender:открыл|открыла} на служебном планшете {department} карточку розыска гражданина, {gender:указал|указала} причину закрытия дела и {gender:удалил|удалила} ориентировку.\n@wait(1200)\n/do Ориентировка на {select_name} снята с базы розыска {department}.\n@wait(800)\n/clear {select_id}"
       },
       "wheel_car_extra_groups": [],
       "author_ref": "A44",
@@ -1397,7 +1403,7 @@
       },
       "quick": true,
       "target_required": true,
-      "script": "/me {gender:зафиксировал|зафиксировала} гос. номер и приметы подозреваемого в бортовом терминале и {gender:передал|передала} диспетчеру сведения о начале преследования.\n@wait(800)\n/pt {select_id}",
+      "script": "/pt {select_id}",
       "wheel_car_visible": true,
       "wheel_visible": true,
       "stat": "none",
@@ -1411,14 +1417,6 @@
       "category": "Трафик и погоня",
       "wheel_car_group": "detention",
       "wheel_car_extra_groups": [],
-      "rp_context": {
-        "checkpoints": [
-          {
-            "before": 1,
-            "prompt": "Госномер и приметы подозреваемого действительно наблюдали по RP? ID не заменяет эти сведения."
-          }
-        ]
-      },
       "author_ref": "A50",
       "wheel_extra_groups": {}
     },
@@ -1500,7 +1498,7 @@
       },
       "quick": true,
       "target_required": false,
-      "script": "/me {gender:передал|передала} через бортовой навигатор активную геолокацию преследования экипажам {department}.\n@wait(800)\n/mark 10-57 VICTOR! Веду активную погоню, запрашиваю поддержку и перекрытие по GPS-маячку!",
+      "script": "/me {gender:передал|передала} через бортовой компьютер {department} активную геолокацию преследования экипажам.\n@wait(800)\n/mark 10-57 VICTOR! Веду активную погоню, запрашиваю поддержку и перекрытие по GPS-маячку!",
       "wheel_car_visible": true,
       "wheel_visible": true,
       "stat": "none",
@@ -1513,11 +1511,13 @@
       "id": 53,
       "category": "Трафик и погоня",
       "wheel_car_group": "detention",
-      "wheel_car_extra_groups": [
-        "custom"
-      ],
+      "wheel_car_extra_groups": [],
       "author_ref": "A53",
-      "wheel_extra_groups": {}
+      "wheel_extra_groups": {},
+      "rp_context": {
+        "stance": "foot_car",
+        "foot_script": "/me {gender:передал|передала} через служебный планшет {department} активную геолокацию преследования экипажам.\n@wait(800)\n/mark 10-57 VICTOR! Веду активную погоню, запрашиваю поддержку и перекрытие по GPS-маячку!"
+      }
     },
     {
       "command_alias": "",

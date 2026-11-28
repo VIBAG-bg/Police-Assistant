@@ -1,5 +1,5 @@
 {
-  "release": "0.47.2",
+  "release": "0.47.3",
   "files": [
     {
       "path": "config\\police_assistant_2026.ini",
@@ -19,7 +19,7 @@
     },
     {
       "path": "lib\\pa26_author_defaults0460.lua",
-      "sha256": "8312ed179778d32babbeb5d3082afb771a65ca738e708abfc265f051fc197160"
+      "sha256": "843cd301c8109b341b8cb0680e6a4c33e8d9ddf1077f2f5ac3617da356ec7d28"
     },
     {
       "path": "lib\\pa26_author_upgrade0460.lua",
@@ -35,15 +35,15 @@
     },
     {
       "path": "lib\\pa26_author_merge.lua",
-      "sha256": "d5163f7dc037c91b28c3a999cb661c57ad98e7612cd84b386580788670c5461a"
+      "sha256": "34c0111beeb32d1e124fbcdde20544ac6a727697033e1a3402e239e2c654d51a"
     },
     {
       "path": "lib\\pa26_author_presets.lua",
-      "sha256": "f6f4e15c18ee4ed96aa42998a71a2d321499bee4c20428b9a4852f9463bfa19b"
+      "sha256": "460c4952fbb3d36cccdbe92623d888bd4b4c6b712559667ae3adef257a93b61a"
     },
     {
       "path": "lib\\pa26_author_rp.lua",
-      "sha256": "9f9e0360ba764d7c23831901e28473bbe80e5cbc125271c2d46c6132ed256e85"
+      "sha256": "557945bc60f225875df367ace6f73142644de5ae7ae92b80c71836791c63ab5b"
     },
     {
       "path": "lib\\pa26_author_store.lua",
@@ -51,11 +51,11 @@
     },
     {
       "path": "lib\\pa26_binder.lua",
-      "sha256": "4e0b790899fb40b8957253d4a492420778fda096a7e1616bcb9114604e8a306e"
+      "sha256": "f5c159c8225773dde8ead6d3ff55c10e0adfaaf1e047951e4661b41a778a3bbc"
     },
     {
       "path": "lib\\pa26_bindings.lua",
-      "sha256": "e807f59098f50edbac9211fb8dc5b8734b24d0d9ddd604554b414c4c1146f6bc"
+      "sha256": "90be6c32f2d5f79b4030a26d4482e68207fdebaeaa123d31dc6a1cdececcc2df"
     },
     {
       "path": "lib\\pa26_case_forms.lua",
@@ -127,7 +127,7 @@
     },
     {
       "path": "lib\\pa26_core.lua",
-      "sha256": "5e9053a94a72c4e8777c8d42eff0eec8b05689c8aea7d705803dfa0984f57417"
+      "sha256": "ccefbb9ffb7d149cbdd4fa1f4f9954fef545ae846f7b061377ba8faefb206497"
     },
     {
       "path": "lib\\pa26_cruiser_assist.lua",
@@ -307,7 +307,7 @@
     },
     {
       "path": "lib\\pa26_manual_actions.lua",
-      "sha256": "3c932f6f86141d04d621b221204e85c30dc76dcfb8f4dc370f51f1ce5bcbde73"
+      "sha256": "4d5327aa4de787669fab8069dd5e84299eb0ceeeabef0b78a2ddda65ab71743b"
     },
     {
       "path": "lib\\pa26_manual_chat.lua",
@@ -431,11 +431,11 @@
     },
     {
       "path": "lib\\pa26_rp_context.lua",
-      "sha256": "797ee1bd2c3a93c16b9fa3ba988bb125acaae66a11d0e02dd153aa8bee4c3c23"
+      "sha256": "0abd2c4790ea72af17c0c3f74569c5e6081d771a20216ebb73a06df8a98126a9"
     },
     {
       "path": "lib\\pa26_rp_context_ui.lua",
-      "sha256": "74c99cc503470bfeae47260b23b766cf81a1162bd51cb54ead8d9f4fbe117ce3"
+      "sha256": "b700e5eba9b48f73eb9537539f50ac9d12c44727c19070d5e28f4746ba7ebf9d"
     },
     {
       "path": "lib\\pa26_rp_presets.lua",
@@ -491,7 +491,7 @@
     },
     {
       "path": "lib\\pa26_studio.lua",
-      "sha256": "8c6eefe8cca36f5caccd30f41975c562264e402ab84c040b628432ec3321c8fb"
+      "sha256": "5bc3523539f66d5b805dbe93cad685b768adad0ffc308ed6e7b895b9c8e34d2f"
     },
     {
       "path": "lib\\pa26_target.lua",
@@ -527,7 +527,7 @@
     },
     {
       "path": "lib\\pa26_update_ui.lua",
-      "sha256": "a79f1f085f09a7fafadeb969d4ac49e35ecbf7a4866fc8afc2da616d8e2f7316"
+      "sha256": "0596d3821d8fd2b6c288f5331894621872ede49ba281c01195902b86e7d5d236"
     },
     {
       "path": "lib\\pa26_updater.lua",
@@ -535,7 +535,7 @@
     },
     {
       "path": "lib\\pa26_user_files.lua",
-      "sha256": "cfc42adfb8cda9fa91f8f784a6f68723f4885177cf7f5b9b78d546b6660ff5a6"
+      "sha256": "d4abd24b2b5295941e9a4167a54cc43b4b1c0e0d2e19f78f52312c7867496ec4"
     },
     {
       "path": "lib\\pa26_vehicle.lua",
@@ -591,7 +591,7 @@
     },
     {
       "path": "lib\\pa26_wheel.lua",
-      "sha256": "708fc2208a892197a20e558bd49f547fada7dd14e0e8b9ad842d8802429f3f82"
+      "sha256": "f9468233c9ff6055736fc1e3064a24114d612d1fe439b0f3218674d6c3abbb51"
     },
     {
       "path": "lib\\pa26_wheel_edit.lua",
@@ -611,7 +611,7 @@
     },
     {
       "path": "lib\\pa26_workspace.lua",
-      "sha256": "4f1cdab228ecee382bc2ec0f6ea69c631c365ebc4472cd5ab9078a7749480b20"
+      "sha256": "885393475cd73ee82d3bfe129602bf558e54093c46709aee5046077dd4ed9799"
     },
     {
       "path": "lib\\pa26_zone_bounds.lua",
@@ -623,7 +623,7 @@
     },
     {
       "path": "police_assistant_2026.lua",
-      "sha256": "adc9c70588fd0b2f2510a68196fa32b024bc29251ba03e872c7f4dd3fcd31d31"
+      "sha256": "ea30fc2c1c5ec59987b4d4acbcd72c98957de494d4d78b6b62a5669be3f917d6"
     },
     {
       "path": "resource\\pa26\\banner-bmw-lamborghini.png",
@@ -713,15 +713,15 @@
   "preset_files": [
     {
       "path": "presets/manifest.json",
-      "sha256": "bed92fc2f8825c869bdfe7b7055187c9de460f2a02a176e026bd49cf097afe6f"
+      "sha256": "1991b84b0656187992c5c97e80aafbd3aa2ef12560acc958355c8dff784f8ecf"
     },
     {
       "path": "presets/pa-binds.json",
-      "sha256": "db7c1f30333bf5de55173f4aaff5ee89517cdeef964685fccb33bbecbb6cf35a"
+      "sha256": "4b468c35e0483d41ce287b3a1ae99c24b725964a23d6f79011a947fdcb177d0e"
     },
     {
       "path": "presets/pa-settings.json",
-      "sha256": "db71d4af05d09b4f62b9ada47567037a208cc80a90fb9fbbacd68de3951c9890"
+      "sha256": "08eb6cc488030309b6eb9b552c9464105c25c756c1e516526683f3615cf5d72a"
     },
     {
       "path": "presets/baseline.json",

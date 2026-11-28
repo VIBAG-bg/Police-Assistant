@@ -7,16 +7,22 @@ original.bindings={};original.next_id=1;original.wheel={0,0,0,0,0,0};original.se
 local prepared=assert(author.prepare('binds',binds,original,cfg));local lib=prepared.library
 eq(#lib.bindings,83);eq(lib.next_id,89)
 local settings=read('presets/pa-settings.json');lib=assert(author.prepare('settings',settings,lib,cfg)).library
+local changed={
+ [3]=oracle.expected.bindings['3'].script:gsub('бортовой терминал','бортовой компьютер'),
+ [44]=oracle.expected.bindings['44'].script:gsub('на планшете карточку','на бортовом компьютере {department} карточку'),
+ [50]='/pt {select_id}',
+ [53]='/me {gender:передал|передала} через бортовой компьютер {department} активную геолокацию преследования экипажам.\n@wait(800)\n/mark 10-57 VICTOR! Веду активную погоню, запрашиваю поддержку и перекрытие по GPS-маячку!',
+}
 local values={};for _,v in ipairs(m.variables)do values[v[1]]='Demo'end
 for k,v in pairs({my_id='42',my_nick='Demo_Officer',select_id='37',id='37',select_nick='Demo_Suspect',select_name='Demo Suspect',select_firstname='Demo',select_lastname='Suspect',badge_number='EPD-101'})do values[k]=v end
 local ctx={values=values,target={id=37,ped=2,name='Demo_Suspect'},closest={id=38,ped=3,name='Demo_Partner'},session='test',now=1000,demo=false}
 local args={param1='37',param2='100',param3='Test',param4='Test',arg1='Test',arg2='100',arg3='Test'}
 for _,b in ipairs(lib.bindings)do
- local expected=oracle.expected.bindings[tostring(b.id)];check(expected);eq(b.script,expected.script,'Author text A'..b.id)
+ local expected=oracle.expected.bindings[tostring(b.id)];check(expected);eq(b.script,changed[b.id]or expected.script,'Author text A'..b.id)
  for _,gender in ipairs({'male','female'})do
   ctx.gender=gender
   for _,variant in ipairs({'car','bike'})do
-   local source={car={id=1,model_id=variant=='car'and 596 or 522},phase='10-55',life=1,inspect_bike=lib.vehicle.copilot.templates.inspect_bike}
+   local source={inVehicle=true,car={id=1,model_id=variant=='car'and 596 or 522},phase='10-55',life=1,inspect_bike=lib.vehicle.copilot.templates.inspect_bike}
    local resolved,why=require('pa26_rp_context').resolve(b,source);check(resolved,why)
    local plan,err=binder.compile(resolved,ctx,args,codec,nil,{rpSettings=lib.rp_text});check(plan,'A'..b.id..' '..variant..' '..gender..': '..tostring(err))
    check(#plan.steps<=64);check(#plan.lines>0)

@@ -1,6 +1,6 @@
 script_name('Police Assistant 2026')
 script_author('VIBAG ( Victor Auditore )')
-script_version('0.47.2')
+script_version('0.47.3')
 script_description('Editable bind library, quick palette, notes and confirmed local journal')
 if type(script_properties) == 'function' then script_properties('work-in-pause') end
 
@@ -67,7 +67,7 @@ local bit = dependency('bit')
 local ffi = dependency('ffi')
 local encoding = dependency('encoding')
 local imgui = dependency('mimgui')
-if #missing > 0 or not core or core.VERSION ~= '0.47.2' then
+if #missing > 0 or not core or core.VERSION ~= '0.47.3' then
     function main()
         local reason=#missing>0 and ('Ошибка запуска: отсутствуют библиотеки ('..table.concat(missing, ', ')..'). Проверьте mimgui и encoding в moonloader/lib.')or 'Ошибка запуска: файлы PA относятся к разным версиям. Повторите установку полного пакета.'
         require('pa26_startup').block(getWorkingDirectory(),reason)
@@ -586,12 +586,20 @@ workspace = workspaceModule.new({
     decodeJson=function(v) if type(decodeJson)~='function' then error('MoonLoader decodeJson unavailable') end; return decodeJson(v) end,
     context=context,now=env.now,codec=codec,log=pushLog,demo=function() return runtime.demo end,
     acquire=acquireTarget,validate=env.validate,nearby=nearbyVisible,readPed=pedValues,
-    bindingContext=function(binding,target)
+    bindingContext=function(binding,target,scope)
+        local rc=binding.rp_context
+        local source={wheelScope=scope,inVehicle=alerts~=nil and alerts.state~=nil and alerts.state.inVehicle==true,
+            stanceContext=rc.stance=='foot_car',vehicleContext=rc.vehicle~=nil or rc.contact_phase==true}
+        if not source.vehicleContext then return source end
         local c=sceneServices.copilot;local car=c and c.car
         if target and car and car.driver_id and car.driver_id~=target.id then car=nil end
-        return{car=bindingModel.copy(car),life=c and c.life,phase=c and c.phase,inspect_bike=c and c.env.settings().templates.inspect_bike}
+        source.car=bindingModel.copy(car);source.life=c and c.life;source.phase=c and c.phase
+        source.inspect_bike=c and c.env.settings().templates.inspect_bike
+        return source
     end,
     bindingContextValid=function(stamp,target)
+        if stamp.stanceContext and (not alerts.state or (alerts.state.inVehicle==true)~=stamp.inVehicle)then return false end
+        if not stamp.vehicleContext then return true end
         local c=sceneServices.copilot;if not c or c.life~=stamp.life then return false end
         if stamp.car then return c.car and(c.car.stale==true)==(stamp.car.stale==true)and require('pa26_vehicle').same(stamp.car,c.car)and stamp.car.driver_id==c.car.driver_id and stamp.car.driver_ped==c.car.driver_ped and stamp.car.occupants==c.car.occupants and(not target or not c.car.driver_id or c.car.driver_id==target.id)or false end
         return not c.car or c.car.stale==true
@@ -1085,7 +1093,7 @@ env.startBinding=function(index,target)
     local scope=require('pa26_wheel_scope').active(workspace.library,alerts.state);local id=require('pa26_wheel_scope').slots(workspace.library,scope)[index]; local binding=bindingModel.find(workspace.library,id)
     if not binding then report('В этом месте колеса нет сценария.'); return false end
     if target then workspace:selectTarget(target) end
-    return workspace:request({kind='prepare',id=id,target=target,start=true,returnTo='quick'})
+    return workspace:request({kind='prepare',id=id,target=target,start=true,returnTo='quick',wheelScope=scope})
 end
 env.wheelScope=function()return require('pa26_wheel_scope').active(workspace.library,alerts.state)end
 env.wheelCatalog=function() local state=bindingModel.copy(alerts.state or {});state.patrolSession=patrolSession:view();state.copilot=sceneServices.copilot:view();return wheelModel.build(workspace.library,env.wheelRevision(),true,state) end
@@ -1571,13 +1579,14 @@ end
 env.startWheelBinding=function(item,target)
     if target then workspace:selectTarget(target) end
     local binding=item.binding
-    local parameters=#binding.parameters>0 or binding.script:find('{param',1,true)
+    local scope=env.wheelScope()
+    local parameters=#binding.parameters>0 or require('pa26_rp_context').usesScriptToken(binding,'{param')
     if parameters then
         studioCallbacks.openQuick(); studio.quickWheelCategory=item.category
-        studio.quickWheelScope=require('pa26_wheel_scope').active(workspace.library,alerts.state);studio.quickWheelProfile=require('pa26_wheel_scope').settings(workspace.library.settings,studio.quickWheelScope).wheel_profile
+        studio.quickWheelScope=scope;studio.quickWheelProfile=require('pa26_wheel_scope').settings(workspace.library.settings,scope).wheel_profile
         studio.quickQuery=''; studio.cache.quickSearch=nil; studio.quickFavorites=false
     end
-    local ok=studio:launchBinding(binding,studioCallbacks,'quick')
+    local ok=studio:launchBinding(binding,studioCallbacks,'quick',scope)
     if not ok then
         studioCallbacks.openQuick(); studio:notify(studio.status,'quick',false)
     end

@@ -127,7 +127,7 @@ function M.requirementHints(requirements)
     if not requirements.target and not requirements.closest then lines[#lines+1]='Можно запускать без другого игрока.' end
     return lines
 end
-local function substitute(template,ctx,params,random)
+local function substitute(template,ctx,params,random,optionalDepartment)
     local failure
     template=template:gsub('@random%(([^()]*)%)',function(options)
         local list=split(options); if #list<2 or #list>32 then failure='В @random нужно 2–32 варианта.'; return '' end
@@ -136,6 +136,14 @@ local function substitute(template,ctx,params,random)
         return list[index]
     end)
     template=core.expandGender(template,ctx.gender)
+    local department=optionalDepartment and (params.department or ctx.values.department)
+    if optionalDepartment and (department==nil or type(department)=='string'and not department:match('%S'))then
+        template=template:gsub('([ \t]*){department}([ \t]*)()',function(before,after,nextByte)
+            local following=template:sub(nextByte,nextByte)
+            if following==''or following:match('[%p\r\n]')then return ''end
+            return before~=''and ' 'or ''
+        end)
+    end
     local result=template:gsub('{([^{}]+)}',function(token)
         local value=params[token]; if value==nil then value=ctx.values[token] end
         if value==nil then failure='Нет значения {'..token..'}. Заполните профиль, параметры или выберите допустимую цель.'; return '' end
@@ -176,6 +184,7 @@ function M.compile(binding,ctx,args,codec,random,capabilities)
     local plan={binding=model.copy(b),target=model.copy(ctx.target),closest=model.copy(ctx.closest),
         steps={},lines={},wire={},requirements=requirements,has_command=false,session=ctx.session,createdAt=ctx.now,demo=ctx.demo}
     local duration=0
+    local optionalDepartment=b.rp_context and b.rp_context.stance=='foot_car'
     local decisions=require('pa26_rp_context').checks(b,ctx);local messageIndex=0
     for i,step in ipairs(parsed) do
         local prepared=model.copy(step)
@@ -186,12 +195,12 @@ function M.compile(binding,ctx,args,codec,random,capabilities)
             local checkpointStep=checkpoint and plan.steps[#plan.steps]
             if step.template:find('{badge_number}',1,true)and(not ctx.values.badge_number or ctx.values.badge_number=='')then return nil,'Заполните номер служебного значка в Профиле. SA:MP ID не подставляется вместо него.'end
             local options; options,err=variants(step.template); if not options then return nil,err end
-            for _,option in ipairs(options) do local variant; variant,err=substitute(option,ctx,params)
+            for _,option in ipairs(options) do local variant; variant,err=substitute(option,ctx,params,nil,optionalDepartment)
                 if not variant then return nil,'Шаг '..i..': '..err end
                 local tested,why=rp.line(variant,codec,capabilities and capabilities.rpSettings,ctx.values.my_nick)
                 if not tested then return nil,'Шаг '..i..': '..tostring(why)end
             end
-            local line; line,err=substitute(step.template,ctx,params,random)
+            local line; line,err=substitute(step.template,ctx,params,random,optionalDepartment)
             if not line then return nil,'Шаг '..i..': '..err end
             if line:sub(1,1)=='/' then
                 local command=line:match('^/([A-Za-z][A-Za-z0-9_]*)')

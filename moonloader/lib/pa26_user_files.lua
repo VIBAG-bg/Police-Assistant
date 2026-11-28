@@ -198,6 +198,29 @@ local function upgradeDefaults0472(lib)
     end
     lib.settings.alert_wheel_defaults0472=true
 end
+local function upgradeContextDefaults0473(lib)
+    local author=require 'pa26_author_rp'
+    local rules=lib.settings.manual_actions.rules
+    for _,head in ipairs({'pt','unpt'})do
+        local rule=rules[head]
+        if rule.enabled and not rule.prefer_bind and rule.rp==author.manual[head]then rule.enabled=false end
+    end
+    for _,bind in ipairs(lib.bindings)do
+        local old=author.previous0472[bind.author_ref]
+        if old and bind.script==old.script and equal(bind.rp_context,old.rp_context)then
+            local stock=author.bindings[tostring(tonumber(bind.author_ref:sub(2)))]
+            bind.script=stock.script;bind.rp_context=model.copy(stock.rp_context)
+            if bind.author_ref=='A53' and bind.wheel_car_group=='detention' and equal(bind.wheel_car_extra_groups,{'custom'})then
+                bind.wheel_car_extra_groups={}
+            end
+        end
+    end
+    lib.settings.context_rp_defaults0473=true
+end
+local function upgradeDefaults(lib)
+    if not lib.settings.alert_wheel_defaults0472 then upgradeDefaults0472(lib)end
+    if not lib.settings.context_rp_defaults0473 then upgradeContextDefaults0473(lib)end
+end
 function UserFiles:load()
     local warnings={};local ok,err=self:recover()
     if not ok then self.blocked=err;warnings[#warnings+1]=err end
@@ -212,9 +235,9 @@ function UserFiles:load()
             local lib,note=M.combine(parts,self.cfg)
             if lib then
                 self.known=model.copy(parts);for _,kind in ipairs(kinds)do self.raw[kind]=call(self.fs,'read',self:path(kind))or false end
-                if not lib.settings.alert_wheel_defaults0472 then
+                if not lib.settings.alert_wheel_defaults0472 or not lib.settings.context_rp_defaults0473 then
                     local upgraded=model.copy(lib)
-                    upgradeDefaults0472(upgraded)
+                    upgradeDefaults(upgraded)
                     local saved,why=self:save(upgraded)
                     if saved then lib=upgraded else warnings[#warnings+1]=why end
                 end
@@ -243,7 +266,7 @@ function UserFiles:load()
     end
     for _,kind in ipairs(kinds)do self.raw[kind]=false end
     self.legacy=present(self.fs,legacyPath)and true or false
-    if self.legacy and not lib.settings.alert_wheel_defaults0472 then upgradeDefaults0472(lib)end
+    if self.legacy then upgradeDefaults(lib)end
     if not self.legacy then lib.settings.help.welcome=true end
     return lib,warnings,true
 end

@@ -7,6 +7,13 @@ function M.draw(s,ui,b)
  local mode=c.vehicle or'off'
  v,changed=s:choice('Вариант транспорта##rp-context',mode,{{'off','Один текст'},{'traffic','Авто / мотоцикл'},{'inspection','Осмотр авто / внешний осмотр мотоцикла'}},ui)
  if changed then c.vehicle=v~='off'and v or nil;save()end
+ v,changed=s:check('Отдельный текст пешком (планшет / бортовой ПК)##rp-stance',c.stance=='foot_car')
+ if changed then c.stance=v and 'foot_car'or nil;save()end
+ if c.stance=='foot_car'then
+  s:settingsHeading(ui,'Пеший вариант RP','Основной текст используется в машине. Пешком и из колеса «ПЕШКОМ» PA берёт текст ниже. Если поле пустое, используется основной текст. При настроенном мотоварианте в машине по-прежнему учитывается тип транспорта.','rp-stance-help')
+  v,changed=s:field('Текст пешком (колесо ПЕШКОМ) · те же переменные##rp-foot','rp-foot:'..b.id,c.foot_script or'',16385,true,180)
+  if changed then c.foot_script=v;save()end
+ end
  if c.vehicle=='traffic'then
   ui.text('Основной текст выше — закрытый автомобиль. Модель берётся из выбранной машины Copilot; при неизвестной модели PA покажет оба варианта до запуска.')
   v,changed=s:field('Мотовариант · те же переменные##rp-bike','rp-bike:'..b.id,c.bike_script or'',16385,true,180)

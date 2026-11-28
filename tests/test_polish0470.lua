@@ -115,28 +115,7 @@ eq(field:previewText(template),nil);eq(contextReads,2)
 field:refreshPreview()
 eq(field:previewText(template),'/gnews 1-L-1 начала');eq(contextReads,3)
 
-local updateUi=require 'pa26_update_ui'
-local clicked,pending
-local performed={}
-local update={phase='available',candidate={version='0.47.1'},env={platform={
- openBackups=function()performed[#performed+1]='backups'end,
-}}}
-for _,name in ipairs({'check','download','cancel'})do update[name]=function()performed[#performed+1]=name end end
-local author={status='Готово',start=function(_,kind)performed[#performed+1]=kind end}
-local renderer={lib=roundtrip,imgui={new={int=function(n)return {n}end},SliderInt=function()return false end},
- settingsHeading=function()end,check=function(_,_,v)return v end,field=function(_,_,_,v)return v end,
- autoSettings=function()end,autosaveHint=function()end,flushAutosave=function()end,
- button=function(_,label)return label:find(clicked,1,true)~=nil end}
-for _,row in ipairs({{'##updates-check','check'},{'##updates-download','download'},
- {'##author-binds','binds'},{'##author-settings','settings'},{'##updates-backups','backups'},
- {'##updates-cancel','cancel',{mode='Prepare'}}})do
- clicked,pending=row[1],nil;update.job=row[3]
- local before=#performed
- updateUi.draw(renderer,{text=function()end},update,{afterUi=function(run)pending=run;return true end},author)
- check(pending);eq(#performed,before,'Worker must not run inside render')
- pending();eq(performed[#performed],row[2])
-end
-
+-- test_updater.lua checks deferred actions through the real Updates page.
 local fixture=require 'support.fixture'
 local routes=require 'support.ui_routes'
 local s=fixture({library=copied,productionWindows=true})

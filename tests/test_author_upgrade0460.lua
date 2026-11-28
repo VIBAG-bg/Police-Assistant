@@ -57,6 +57,7 @@ custom.shortcut={key=0x75,ctrl=true,alt=false,shift=false};custom.command_alias=
 lib.bindings[#lib.bindings+1]=custom;lib.next_id=15
 -- This fixture isolates the 0.46.0 transaction from the separate 0.47.2 startup migration.
 lib.settings.alert_wheel_defaults0472=true
+lib.settings.context_rp_defaults0473=true
 lib=assert(model.validate(lib,cfg))
 p,why=upgrade.prepare(lib,cfg,json);check(p,why)
 eq(p.library.settings.opacity,settings.settings.opacity,'Author setting replaces stock only')

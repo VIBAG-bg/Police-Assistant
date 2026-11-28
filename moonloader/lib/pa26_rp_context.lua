@@ -3,10 +3,14 @@
 local core=require 'pa26_core'
 local M={}
 local function copy(v)if type(v)~='table'then return v end;local r={};for k,x in pairs(v)do r[k]=copy(x)end;return r end
+local keys={vehicle=true,bike_script=true,stance=true,foot_script=true,identity=true,contact_phase=true,checkpoints=true,approval_timeout_ms=true}
+local function validScript(text)
+ return type(text)=='string'and #text<=16384 and core.validUtf8(text)and not text:find('[%z\1-\8\11\12\14-\31]')
+end
 function M.validate(raw)
  if raw==nil then return nil end
  if type(raw)~='table'then return nil,'Проверьте контекст RP.'end
- for k in pairs(raw)do if not({vehicle=true,bike_script=true,identity=true,contact_phase=true,checkpoints=true,approval_timeout_ms=true})[k]then return nil,'Неизвестное поле контекста RP.'end end
+ for k in pairs(raw)do if not keys[k]then return nil,'Неизвестное поле контекста RP.'end end
  local r={}
  if raw.approval_timeout_ms~=nil then
   if not core.finite(raw.approval_timeout_ms)or raw.approval_timeout_ms%1~=0 or raw.approval_timeout_ms<1000 or raw.approval_timeout_ms>90000 then return nil,'Ожидание решения: от 1 до 90 секунд.'end
@@ -17,8 +21,14 @@ function M.validate(raw)
   r.vehicle=raw.vehicle
  end
  if raw.bike_script~=nil then
-  if type(raw.bike_script)~='string'or #raw.bike_script>16384 or not core.validUtf8(raw.bike_script)or raw.bike_script:find('[%z\1-\8\11\12\14-\31]')then return nil,'Проверьте мотовариант RP.'end
+  if not validScript(raw.bike_script)then return nil,'Проверьте мотовариант RP.'end
   r.bike_script=raw.bike_script
+ end
+ if raw.stance~=nil and raw.stance~='foot_car'then return nil,'Контекст RP: пешком или в машине.'end
+ r.stance=raw.stance
+ if raw.foot_script~=nil then
+  if not validScript(raw.foot_script)then return nil,'Проверьте пеший вариант RP.'end
+  r.foot_script=raw.foot_script
  end
  for _,k in ipairs({'identity','contact_phase'})do if raw[k]~=nil then if type(raw[k])~='boolean'then return nil,'Проверьте условие RP: '..k end;r[k]=raw[k]end end
  if raw.checkpoints~=nil then
@@ -41,17 +51,36 @@ function M.class(source)
  if kind=='car'or kind=='van'or kind=='truck'or kind=='bus'then return 'car'end
  return 'unknown'
 end
+function M.footScript(binding)
+ local rc=binding.rp_context
+ return rc and rc.stance=='foot_car'and rc.foot_script or nil
+end
+function M.usesScriptToken(binding,token)
+ local foot=M.footScript(binding)
+ return binding.script:find(token,1,true)or foot and foot:find(token,1,true)
+end
+function M.stanceBinding(binding,source)
+ local script=M.footScript(binding)
+ if not script then return binding end
+ local scope=source and source.wheelScope
+ if scope~='foot'and scope~='car'then scope=source and source.inVehicle and'car'or'foot'end
+ if scope=='foot'and script:match('%S')then
+  local result=copy(binding);result.script=script;return result
+ end
+ return binding
+end
 function M.resolve(binding,source,choice)
  local rc=binding.rp_context
  if not rc then return binding end
  if rc.contact_phase and source and source.phase~='10-55'and source.phase~='10-66'then return nil,'Разъяснение остановки доступно во время общения в текущем 10-55 / 10-66.'end
- if not rc.vehicle then return binding end
+ local result=M.stanceBinding(binding,source)
+ if result~=binding or not rc.vehicle then return result end
  local variant=M.class(source)
  if variant=='unknown'then
   if choice~='car'and choice~='bike'then return nil,nil,{car=copy(source and source.car),life=source and source.life}end
   variant=choice
  end
- local result=copy(binding)
+ result=copy(binding)
  if variant=='bike'then
   if rc.vehicle=='inspection'then
    local text=source and source.inspect_bike

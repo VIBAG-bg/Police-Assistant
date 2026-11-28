@@ -62,6 +62,7 @@ s.data.settings.cef_profile_updates=stock.settings.data.settings.cef_profile_upd
 s.data.settings.window_layout.windows={}
 s.data.settings.applied_author_defaults_0460=nil
 s.data.settings.alert_wheel_defaults0472=nil
+s.data.settings.context_rp_defaults0473=nil
 -- Fresh installs always use real mode. Applying a preset preserves the recipient's mode.
 cfg.main.demo_mode=false
 local payload=assert(author.validate('settings',{

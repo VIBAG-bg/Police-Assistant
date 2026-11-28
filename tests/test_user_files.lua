@@ -227,3 +227,75 @@ check(not lib.settings.alert_wheel_defaults0472);eq(lib.alerts.sos_template,oldD
 check(#warnings>0);eq(state.data[base..'_settings.json'],originalFiles[base..'_settings.json'])
 state.failPath=nil
 lib=state.open():load();check(lib.settings.alert_wheel_defaults0472)
+
+-- 0.47.3 upgrades the verified RP payload in place and leaves other assignments personal.
+local catalog=require 'pa26_author_rp'
+local oldRP=model.copy(original)
+oldRP.settings.context_rp_defaults0473=nil
+oldRP.settings.manual_actions.rules.pt.enabled=true
+oldRP.settings.manual_actions.rules.unpt.enabled=true
+local presetFile=assert(io.open('presets/pa-binds.json','rb'))
+local current=TEST_JSON_DECODE(presetFile:read('*a'));presetFile:close()
+oldRP.bindings={oldRP.bindings[1]};oldRP.next_id=100
+oldRP.wheel={0,0,0,0,0,0};oldRP.settings.wheel_car_classic={0,0,0,0,0,0}
+for _,b in ipairs(current.bindings)do
+    local stock=catalog.previous0472[b.author_ref]
+    if stock then
+        local row=model.copy(b)
+        row.script=stock.script;row.rp_context=model.copy(stock.rp_context)
+        if row.id==53 then row.wheel_car_extra_groups={'custom'}end
+        oldRP.bindings[#oldRP.bindings+1]=row
+    end
+end
+local personal=model.copy(model.find(oldRP,50))
+personal.id=90;personal.author_ref=nil
+oldRP.bindings[#oldRP.bindings+1]=personal
+model.find(oldRP,3).favorite=false
+model.find(oldRP,44).wheel_car_group='service'
+local oldSplit=splitFiles(oldRP)
+state=fixture(oldSplit);storage=state.open();lib,warnings=storage:load()
+check(lib.settings.context_rp_defaults0473);eq(#warnings,0)
+for _,head in ipairs({'pt','unpt'})do
+    local rule=lib.settings.manual_actions.rules[head]
+    check(not rule.enabled);eq(rule.rp,oldRP.settings.manual_actions.rules[head].rp)
+    rule.enabled=true
+end
+for _,id in ipairs({3,44,50,53})do
+    local updated=assert(model.find(lib,id))
+    local stock=catalog.bindings[tostring(id)]
+    eq(updated.script,stock.script)
+    if stock.rp_context then
+        eq(updated.rp_context.stance,'foot_car');eq(updated.rp_context.foot_script,stock.rp_context.foot_script)
+    else eq(updated.rp_context,nil)end
+end
+eq(#model.find(lib,53).wheel_car_extra_groups,0)
+eq(model.find(lib,44).wheel_car_group,'service')
+check(not model.find(lib,3).favorite)
+eq(model.find(lib,90).script,personal.script)
+eq(state.data[base..'_notes.json'],oldSplit[base..'_notes.json'])
+check(storage:save(lib));state.writes={}
+lib=state.open():load();eq(#state.writes,0)
+check(lib.settings.manual_actions.rules.pt.enabled and lib.settings.manual_actions.rules.unpt.enabled)
+
+local edited=model.copy(oldRP)
+edited.settings.manual_actions.rules.pt.rp='/me отредактировал свой шаблон.'
+edited.settings.manual_actions.rules.unpt.prefer_bind=true
+model.find(edited,50).script='/me моя отыгровка.\n/pt {select_id}'
+model.find(edited,3).rp_context={checkpoints={{before=1,prompt='Личная проверка'}}}
+model.find(edited,53).wheel_car_extra_groups={'leadership'}
+state=fixture(splitFiles(edited));lib=state.open():load()
+check(lib.settings.context_rp_defaults0473)
+eq(lib.settings.manual_actions.rules.pt.rp,edited.settings.manual_actions.rules.pt.rp)
+check(lib.settings.manual_actions.rules.pt.enabled and lib.settings.manual_actions.rules.unpt.enabled)
+eq(model.find(lib,50).script,model.find(edited,50).script)
+eq(model.find(lib,3).rp_context.checkpoints[1].prompt,'Личная проверка')
+eq(model.find(lib,53).wheel_car_extra_groups[1],'leadership')
+
+state=fixture(oldSplit);state.failPath=base..'_settings.json.tmp'
+lib,warnings=state.open():load();check(#warnings>0)
+check(not lib.settings.context_rp_defaults0473);eq(model.find(lib,50).script,model.find(oldRP,50).script)
+eq(state.data[base..'_binds.json'],oldSplit[base..'_binds.json'])
+eq(state.data[base..'_settings.json'],oldSplit[base..'_settings.json'])
+state.failPath=nil
+lib=state.open():load();check(lib.settings.context_rp_defaults0473)
+eq(model.find(lib,50).script,'/pt {select_id}')

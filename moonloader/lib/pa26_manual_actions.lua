@@ -14,7 +14,7 @@ end
 function M.defaults()
  local out={enabled=true,rules={},mask_delay_ms=700,mask_cleanup_enabled=true,mask_cleanup_command='/offobject',frisk_mode='saved',
   frisk_primary_rp=authorRP.manual.frisk,frisk_full_rp=authorRP.frisk_full}
- for _,s in ipairs(M.specs())do out.rules[s.head]={enabled=s.head~='find'and s.head~='taser',prefer_bind=false,
+ for _,s in ipairs(M.specs())do out.rules[s.head]={enabled=s.head~='find'and s.head~='taser'and s.head~='pt'and s.head~='unpt',prefer_bind=false,
   rp=authorRP.manual[s.head]or('/me {gender:открыл|открыла} служебный терминал и {gender:подготовил|подготовила} действие: '..s.title:lower()..'.')}end
  return out
 end

@@ -33,13 +33,15 @@ for _,car in ipairs({false,true})do
   end
   local activeExpected={}
   for _,id in ipairs(expected[g])do
-   if id~='pa-gps-clear' and id~='procedure-wanted_list' and (car or not movedFoot[id])then activeExpected[#activeExpected+1]=id end
+   if id~='pa-gps-clear' and id~='procedure-wanted_list' and (car or not movedFoot[id])and
+       not(car and g=='custom'and id==53)then activeExpected[#activeExpected+1]=id end
   end
   for n,id in ipairs(activeExpected)do eq(actual[n],id,(car and'car'or'foot')..' '..g..' '..n..': '..tostring(actual[n]))end
  end
  if car then
   for _,id in ipairs({20,25,26,27,45})do eq(catalog.byId[id],nil)end
-  check(wheel.available(catalog,{kind='binding',id=53,category='custom'},false,{id=37,ped=3,name='Target'}))
+  check(wheel.available(catalog,{kind='binding',id=53,category='detention'},false,{id=37,ped=3,name='Target'}))
+  check(not wheel.available(catalog,{kind='binding',id=53,category='custom'},false,{id=37,ped=3,name='Target'}))
  else
   for id,group in pairs(movedFoot)do eq(catalog.bySystem[id].category,group)end
   eq(#catalog.byCategory.custom.items,1);eq(catalog.byCategory.custom.items[1].id,88)

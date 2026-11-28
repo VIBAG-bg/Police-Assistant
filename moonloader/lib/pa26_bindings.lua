@@ -304,6 +304,7 @@ function M.defaults(cfg)
     lib.field=fieldSettings.defaults()
     lib.settings.help=require('pa26_help').defaults()
     lib.settings.alert_wheel_defaults0472=true
+    lib.settings.context_rp_defaults0473=true
     lib.settings.manual_actions=manualActions.defaults();lib.settings.wheel_child_limit=0;lib.settings.wheel_system_groups={};lib.settings.wheel_order={};lib.settings.wheel_edit_enabled=true;lib.settings.shutdown_message='Police Assistant полностью отключён до перезахода в игру.'
     local female={introduce='остановившись рядом, указала на полицейский бейдж (жетон), закреплённый на груди.',
         documents='оглянувшись по сторонам, обратилась к собеседнику с просьбой предъявить паспорт.',
@@ -587,6 +588,7 @@ function M.validate(raw, cfg)
     out.settings.help,alertError=require('pa26_help').validate(raw.settings.help);if not out.settings.help then return nil,alertError end
     if raw.settings.applied_author_defaults_0460==true then out.settings.applied_author_defaults_0460=true end
     out.settings.alert_wheel_defaults0472=raw.settings.alert_wheel_defaults0472==true and true or nil
+    out.settings.context_rp_defaults0473=raw.settings.context_rp_defaults0473==true and true or nil
     out.settings.manual_chat,alertError=manualChat.validate(raw.settings.manual_chat);if not out.settings.manual_chat then return nil,alertError end
     out.settings.wheel_names={}
     local names=raw.settings.wheel_names

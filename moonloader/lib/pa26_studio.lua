@@ -384,15 +384,16 @@ function Studio:iconButton(ui,id,kind,height,enabled)
     end
     return clicked and enabled
 end
-function Studio:launchBinding(binding,callbacks,returnTo)
+function Studio:launchBinding(binding,callbacks,returnTo,wheelScope)
     if not binding.enabled then self:notify('Сценарий выключен. Включите его в настройках.'); return false end
     if self.dirty and self.selected==binding.id then self:notify('Сохраните изменения перед запуском этого сценария.'); return false end
-    if #binding.parameters>0 or binding.script:find('{param',1,true) then
+    if #binding.parameters>0 or require('pa26_rp_context').usesScriptToken(binding,'{param') then
         if returnTo=='quick' then self.quickSelected=binding.id
         else self:select(binding.id); self.bindPane='editor'; if self.pendingSelection then self.pendingEditorTab='run' else self.editorTab='run' end end
         return true -- The argument form itself explains the next step.
     end
-    return callbacks.request({kind='prepare',binding=model.copy(binding),args={},start=true,returnTo=returnTo})
+    wheelScope=wheelScope or (returnTo=='quick'and self.quickWheelCategory and self.quickWheelScope)or nil
+    return callbacks.request({kind='prepare',binding=model.copy(binding),args={},start=true,returnTo=returnTo,wheelScope=wheelScope})
 end
 function Studio:bindingRow(ui,data,callbacks,binding,number,quick)
     local im=self.imgui
@@ -534,16 +535,26 @@ function Studio:resolveNavigation(save,callbacks)
 end
 function Studio:drawRequirements(ui,binding)
     local cached=self.requirementCache
-    if not cached or cached.script~=binding.script or cached.target_required~=binding.target_required then
-        cached={script=binding.script,target_required=binding.target_required,lines=binder.requirementHints(binder.requirements(binding))}
+    local rc=require 'pa26_rp_context'
+    local foot=rc.footScript(binding)
+    if not cached or cached.script~=binding.script or cached.foot~=foot or cached.target_required~=binding.target_required then
+        local lines=binder.requirementHints(binder.requirements(binding))
+        if foot and foot:match('%S')then
+            local walking=binder.requirementHints(binder.requirements(rc.stanceBinding(binding,{wheelScope='foot'})))
+            local inCar,onFoot=table.concat(lines,'\n'),table.concat(walking,'\n')
+            if inCar~=onFoot then lines={'В машине · '..inCar,'Пешком · '..onFoot}end
+        end
+        cached={script=binding.script,foot=foot,target_required=binding.target_required,lines=lines}
         self.requirementCache=cached
     end
     for _,line in ipairs(cached.lines) do ui.text(line) end
 end
 function Studio:arguments(binding,ui,prefix)
     local args={}; local im=self.imgui
+    local uses=require('pa26_rp_context').usesScriptToken
+    local all=uses(binding,'{params}')
     for i=1,8 do local name='param'..i
-        if binding.script:find('{'..name..'}',1,true) or (i<=3 and binding.script:find('{params}',1,true)) then
+        if uses(binding,'{'..name..'}')or (i<=3 and all)then
             local value=self:field('Аргумент '..i..'##'..prefix,'args:'..prefix..':'..name,'',512); args[name]=value
         end
     end
@@ -947,7 +958,10 @@ function Studio:drawQuick(ui,data,callbacks)
         self:bindingRow(ui,data,callbacks,b,number,true)
         if self.quickSelected==b.id then
             local args=self:arguments(b,ui,'quick'..b.id)
-            if im.Button(data.demo and 'Запустить в демо##run'..b.id or 'Запустить##run'..b.id) then callbacks.request({kind='prepare',binding=model.copy(b),args=args,start=true,returnTo='quick'}) end
+            if im.Button(data.demo and 'Запустить в демо##run'..b.id or 'Запустить##run'..b.id) then
+                callbacks.request({kind='prepare',binding=model.copy(b),args=args,start=true,returnTo='quick',
+                    wheelScope=self.quickWheelCategory and self.quickWheelScope or nil})
+            end
         end
     end end
     if count==0 then ui.text(self.quickWheelCategory and 'В этой категории пока нет доступных действий. Проверьте флажок «В радиальном меню» у бинда.' or
