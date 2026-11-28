@@ -55,7 +55,9 @@ function M.expand(text,values)
  if sparseIdentity then t=t:gsub(' +([,.!?:;])','%1'):gsub(' +',' ')end
  if t:find('[{}]')then return nil,'Проверьте переменные в тексте Copilot.'end;return t
 end
-function M.new(env)return setmetatable({env=env,life=1,serial=0,offers={},dismissed={},done={},tireWarnings=0,phase=nil},C)end
+function M.new(env)
+ return setmetatable({env=env,life=1,serial=0,offers={},offerChecks=setmetatable({},{__mode='k'}),dismissed={},done={},tireWarnings=0,phase=nil},C)
+end
 function C:rememberPartial(p)
  if p and fast[p.action]and p.suSent then
   self.done[p.action]=true;self.pinned=not p.ptSent and'pursuit_mark'or nil
@@ -484,38 +486,128 @@ function C:editReport(p,values)
  local cfg=model.copy(p.groundCfg or p.cfg);cfg._report_values=model.copy(values)
  return self:propose(p.action,{cfg=cfg,request=p.groundContext,ground=p.groundData,handoff=p.handoff})
 end
-function C:valid(p,started)
+local sceneFields={'area','location','city','map_square','direction','directionKnown','local_tag','unit','crew','station','sector',
+ 'officer','gender','my_name','my_nick','rank','inVehicle','patrolStatus','taserCombatText','weapon'}
+local carFields={'id','handle','generation','model_id','model_name','color1','color2','occupants','driver_id','driver_name','armed','stale'}
+local driverFields={'id','ped','generation','name','armed','stale'}
+local crewFields={'id','player_id','name','ic_name','verifiedPolice','available'}
+local officerFields={'name','rank','department','callsign','city','gender'}
+local colleagueFields={'station','skin','unitAuto','autoCallsign'}
+local radioFields={'split_enabled','max_lines','continuation'}
+local function sameFields(a,b,fields)
+ if not a or not b then return a==b end
+ for _,k in ipairs(fields)do if a[k]~=b[k]then return false end end
+ return true
+end
+local function sameCrew(a,b)
+ if not a or not b then return a==b end
+ if #a~=#b then return false end
+ for i=1,#a do if not sameFields(a[i],b[i],crewFields)then return false end end
+ return true
+end
+local function sameColleagues(a,b)
+ return sameFields(a,b,colleagueFields)and sameCrew(a and a.patrolCrew,b and b.patrolCrew)and
+  sameCrew(a and a.nearbyOfficers,b and b.nearbyOfficers)
+end
+function C:bulletinRevision()
+ if self.env.bulletinRevision then return self.env.bulletinRevision(self.now)end
+ local bulletin=self.env.bulletin and self.env.bulletin(self.now)
+ return bulletin and bulletin.revision or false
+end
+local function previewChanged(self,p,check,revision,vcfg)
+ local s,action=self.state,p.action
+ local c=self.car or self.lastCar or self.env.vehicle.selected
+ local inc=self.incident
+ local profile=self.env.profile()
+ local colleagues=self.env.colleagueContext and self.env.colleagueContext()
+ local bulletin=self:bulletinRevision()
+ local course=self.env.vehicle:reportDirection(s,vcfg)
+ local night=action=='approach'and core.finite(s.gameHour)and(s.gameHour<6 or s.gameHour>=21)or false
+ local approach=action=='approach'and self.car and core.finite(self.car.distance)and self.car.distance<=vcfg.approach_distance
+ local taser=action=='taser_warning'and(not self.env.taserActive or self.env.taserActive(s))and
+  self.driverLive and core.finite(self.driverLive.distance)and self.driverLive.distance<=20 and
+  (not self.lastDamage or(core.elapsed(self.now,self.lastDamage)or 0)>p.cfg.combat_ms)or false
+ local old=check.preview
+ if old and old.revision==revision and old.bulletin==bulletin and old.course==course and
+  old.phase==self.phase and old.hasCar==(self.car~=nil)and old.night==night and old.approach==approach and old.taser==taser and
+  old.warnings==self.tireWarnings and old.stopWarnings==self.stopWarnings and old.lastStopOrderAt==self.lastStopOrderAt and
+  old.lastMegaphoneAt==self.lastMegaphoneAt and old.pursuitStarted==self.pursuitStarted and old.done==self.done[action]and
+  old.stopArea==(inc and inc.area)and old.stopSquare==(inc and inc.square)and old.greeted==(inc and inc.greeted)and
+  old.badge==(inc and inc.badge)and old.ud==(inc and inc.ud)and old.introduced==(inc and inc.introduced)and
+  old.documents==(inc and inc.documentsRequested)and old.reason==(inc and inc.reasonExplained)and
+  old.windowAwait==self.windowAwait and old.windowSkipped==self.windowSkipped and
+  sameFields(old.state,s,sceneFields)and sameFields(old.state.radioText,s.radioText,radioFields)and
+  sameFields(old.car,c,carFields)and sameFields(old.driver,self.driver,driverFields)and sameFields(old.live,self.driverLive,driverFields)and
+  sameCrew(old.state.verifiedCrew,s.verifiedCrew)and
+  (colleagues and old.colleagues==colleagues or sameColleagues(old.state.colleagues,s.colleagues))and
+  (revision~=nil or self.env.equal(old.state.rpText,s.rpText)and sameFields(old.profile,profile,officerFields))then
+  old.colleagues=colleagues
+  return false
+ end
+ check.preview={revision=revision,state=s,colleagues=colleagues,profile=revision==nil and model.copy(profile)or nil,
+  car=model.copy(c),driver=self.driver,live=self.driverLive,hasCar=self.car~=nil,bulletin=bulletin,course=course,phase=self.phase,
+  night=night,approach=approach,taser=taser,warnings=self.tireWarnings,stopWarnings=self.stopWarnings,lastStopOrderAt=self.lastStopOrderAt,
+  lastMegaphoneAt=self.lastMegaphoneAt,pursuitStarted=self.pursuitStarted,done=self.done[action],stopArea=inc and inc.area,stopSquare=inc and inc.square,
+  greeted=inc and inc.greeted,badge=inc and inc.badge,ud=inc and inc.ud,introduced=inc and inc.introduced,documents=inc and inc.documentsRequested,
+  reason=inc and inc.reasonExplained,windowAwait=self.windowAwait,windowSkipped=self.windowSkipped}
+ return true
+end
+function C:valid(p,started,check)
  local s=self.state;local age=p and core.elapsed(self.now,p.at)
- if not p or p.life~=self.life or not safe(s)or p.session~=s.session or p.ped~=s.ped or p.demo~=s.demo or not age or age>(started and 600000 or self.env.settings().toast_ms)or
-  not self.env.equal(p.cfg,self.env.settings())or not self.env.equal(p.vehicleCfg,self.env.vehicle.env.settings())then return false end
+ local cfg,vcfg=self.env.settings(),self.env.vehicle.env.settings()
+ if not p or p.life~=self.life or not safe(s)or p.session~=s.session or p.ped~=s.ped or p.demo~=s.demo or not age or age>(started and 600000 or cfg.toast_ms)then return false end
+ local revision=check and self.env.revision and self.env.revision()
+ if revision==nil or check.cfg~=cfg or check.vehicleCfg~=vcfg or check.revision~=revision then
+  if not self.env.equal(p.cfg,cfg)or not self.env.equal(p.vehicleCfg,vcfg)then return false end
+  if revision~=nil then check.cfg,check.vehicleCfg,check.revision=cfg,vcfg,revision end
+ end
  if p.navigation then return self:groundContextValid(p,true)end
  if p.groundData and self.env.validGroundSource and not self.env.validGroundSource(p.groundData)then return false end
  if p.groundContext and not self:groundContextValid(p.groundContext,true)then return false end
  if p.carFree~=(carFree[p.action]==true)then return false end
  if p.contactDriver and not idSame(p.contactDriver,self:stopDriver(windowActions[p.action],p.cfg))then return false end
  if p.action=='fast_pt'and not self:validFastPt(p)then return false end
- if p.bulletinLocked then
-  local bulletin=self.env.bulletin and self.env.bulletin(self.now)
-  if p.bulletinRevision~=(bulletin and bulletin.revision or false)then return false end
- end
+ if p.bulletinLocked and p.bulletinRevision~=self:bulletinRevision()then return false end
  if p.dispatchRp and p.inVehicle~=(s.inVehicle==true)then return false end
- if p.action=='dispatch_business'and self.env.settings().robbery_guard and p.guardRisk~=(dispatch.officers(s)<self.env.settings().robbery_min_officers)then return false end
+ if p.action=='dispatch_business'and cfg.robbery_guard and p.guardRisk~=(dispatch.officers(s)<cfg.robbery_min_officers)then return false end
  if not p.carFree and(not vehicleModel.same(p.car,self.car)or p.car.color1~=self.car.color1 or p.car.color2~=self.car.color2)then return false end
  if p.action=='risk_order'and p.car and p.car.occupants~=self.car.occupants then return false end
  if (orders[p.action]or p.action=='pursuit')and
   (not vehicleModel.same(p.car,self.env.vehicle.selected)or not idSame(p.driver,self:seatedDriver())or p.phase~=self.phase)then return false end
  if p.action=='risk_order'and p.car and(p.car.driver_id~=self.car.driver_id or p.car.driver_ped~=self.car.driver_ped)then return false end
- local patrol=self.env.vehicle.env.patrol and self.env.vehicle.env.patrol()
- if p.needsPatrol and(not patrol or patrol.status~='active'or p.patrol_id~=patrol.id)then return false end
- if p.action=='taser_warning'and(self.driverLive and self.driverLive.armed or self.env.settings().pursuit_armed or self.state.taserCombatText)then return false end
+ if p.needsPatrol then
+  local patrol=self.env.vehicle.env.patrol and self.env.vehicle.env.patrol()
+  if not patrol or patrol.status~='active'or p.patrol_id~=patrol.id then return false end
+ end
+ if p.action=='taser_warning'and(self.driverLive and self.driverLive.armed or cfg.pursuit_armed or self.state.taserCombatText)then return false end
  if p.action=='armed'and not started and not self:armedReportReady()then return false end
  if p.driver and not idSame(p.driver,self.driverLive)then return false end
  if not started and p.autoFlight and not self:canEscalateStop()then return false end
- if not started and p.repeatOffer and(self.targetStopped or self.repeatPaused or not self.env.settings().repeat_megaphone or
+ if not started and p.repeatOffer and(self.targetStopped or self.repeatPaused or not cfg.repeat_megaphone or
   self.car and self.car.stale or p.action=='tire'and(not self.pursuitStarted or self.phase~='Преследование'))then return false end
  if p.assault and not self.attackConfirmed then return false end
- if not started then local ready=self:prepare(p.action,p.groundCfg);if not ready or radio.key(ready)~=radio.key(p.prepared)then return false end end
+ if not started then
+  -- Passive HUD polling can reuse the verdict. Accepting and starting a
+  -- send use valid() without a cache and rebuild the exact wire payload.
+  if check and not previewChanged(self,p,check,revision,vcfg)then return check.previewValid end
+  local ready=self:prepare(p.action,p.groundCfg)
+  local valid=ready~=nil and radio.key(ready)==radio.key(p.prepared)
+  if check then check.previewValid=valid end
+  return valid
+ end
  return true
+end
+function C:validOffer(p)
+ local check=self.offerChecks[p]
+ if not check then check={};self.offerChecks[p]=check end
+ return self:valid(p,false,check)
+end
+function C:pruneOffers()
+ local keep=0
+ for _,p in ipairs(self.offers)do
+  if self:validOffer(p)then keep=keep+1;self.offers[keep]=p end
+ end
+ for i=#self.offers,keep+1,-1 do self.offers[i]=nil end
 end
 function C:accept(p)
  if p and p.reportIncomplete then return nil,p.reportIncomplete end
@@ -615,7 +707,17 @@ function C:offer(action,repeatOffer)
  if self.state.colleagues and self.state.colleagues.ownCruiserRole=='driver'and self.env.settings().adam_driver_mute_radio and
   ({stop=true,pursuit=true,foot=true,high_risk=true})[action]then return end
  for _,p in ipairs(self.offers)do if p.action==action then return end end
- local p=self:propose(action);if p and not p.rpVariants then p.repeatOffer=repeatOffer==true;p.autoFlight=action=='pursuit'and self:canEscalateStop()or nil;self.offers[#self.offers+1]=p end
+ local p=self:propose(action)
+ if p and not p.rpVariants then
+  p.repeatOffer=repeatOffer==true;p.autoFlight=action=='pursuit'and self:canEscalateStop()or nil
+  if p.prepared then
+   local revision=self.env.revision and self.env.revision()
+   local cfg,vcfg=self.env.settings(),self.env.vehicle.env.settings()
+   local check={cfg=cfg,vehicleCfg=vcfg,revision=revision,previewValid=true}
+   previewChanged(self,p,check,revision,vcfg);self.offerChecks[p]=check
+  end
+  self.offers[#self.offers+1]=p
+ end
 end
 function C:shown(token)
  local q=self.windowAwait
@@ -639,7 +741,7 @@ function C:candidates()
  if self.state and self.state.ownUi then return{}end
  local out={};local answer=self:windowCandidate()
  if answer then out[#out+1]=answer end
- for _,p in ipairs(self.offers)do if self:valid(p)then
+ for _,p in ipairs(self.offers)do if self:validOffer(p)then
    out[#out+1]={owner='vehicle',token=p.token,mode='confirm',title=p.label,status=self.phase=='10-55'and('10-55 · Требования остановиться: '..tostring(self.stopWarnings or 0)..'/'..self.env.settings().stop_warning_count)or self.phase or'Машина выбрана',body=p.navigation and'Откроется отдельное окно выбора основания. Пока ничего не отправляется.'or(p.confirmationNote and p.confirmationNote..'\n'or'')..table.concat(p.prepared.lines,'\n'),
    full=true,priority=p.action=='combat'and 100 or p.action=='armed'and 50 or contactActions[p.action]and 40 or 35,serial=p.at+p.life,remaining=math.max(0,self.env.settings().toast_ms-(core.elapsed(self.now,p.at)or 0)),duration=self.env.settings().toast_ms,
    unseen=not p.seen,yes=p.navigation and'Выбрать причину (Y)'or'Выполнить (Y)',no='Позже (N)',shortcut={key=0,ctrl=false,alt=false,shift=false},hint=p.repeatOffer and'N — отложить на заданный интервал. «Пауза /m» в карточке прекращает повторы. Отправка только после ДА.'or'Только после ДА. N откладывает действие; повторы /m отключаются в карточке и настройках. Предпросмотр: F4.'}
@@ -687,7 +789,7 @@ function C:tick(s,now)
  if c.stale then
   self.motion=nil;self.stillAt=nil
   if cfg.fast_wanted and self.pinned and self.driverLive and(not self.followupAt or(core.elapsed(now,self.followupAt)or 0)>=cfg.followup_cooldown_ms)then self:offer(self.pinned)end
-  local keep={};for _,p in ipairs(self.offers)do if self:valid(p)then keep[#keep+1]=p end end;self.offers=keep
+  self:pruneOffers()
   self:dispatch();return
  end
  local mail=self.damageMail;self.damageMail=nil
@@ -729,15 +831,16 @@ function C:tick(s,now)
  end
  if cfg.fast_wanted and self.pinned and not self.done[self.pinned]and self.driverLive and
   (not self.followupAt or(core.elapsed(now,self.followupAt)or 0)>=cfg.followup_cooldown_ms)then self:offer(self.pinned)end
- local keep={};for _,p in ipairs(self.offers)do if self:valid(p)then keep[#keep+1]=p end end;self.offers=keep
+ self:pruneOffers()
  self:dispatch()
 end
 function C:dispatch()
  local s,now=self.state,self.now
  if self.intent then
   local p=self.intent
-  if not self:valid(p)then self.intent=nil
-  elseif not s.busy and not s.modal and not s.typing and not s.recording and not s.wheel and not s.alertPending then
+  local waiting=s.busy or s.modal or s.typing or s.recording or s.wheel or s.alertPending
+  if not (waiting and self:validOffer(p) or not waiting and self:valid(p))then self.intent=nil
+  elseif not waiting then
    self.intent=nil;local b=model.newBinding(999999991);b.name='Copilot · '..p.action;b.stat='none'
    local plan={binding=b,requirements={target=false,closest=false},session=p.session,createdAt=now,demo=p.demo,has_command=true,
     steps=model.copy(p.prepared.steps),lines=model.copy(p.prepared.lines),wire=model.copy(p.prepared.wires),rpSignature=p.prepared.rpSignature,textSignature=p.prepared.textSignature,

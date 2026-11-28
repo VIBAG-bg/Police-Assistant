@@ -132,7 +132,43 @@ function Controller:helpMarkActive(now)
     return elapsed~=nil and elapsed<M.HELP_MARK_COOLDOWN_MS
 end
 function Controller:includeHelp(cfg)
-    return not isMark(cfg.help_command) or not self:helpMarkActive(self.now)
+    return not self:helpMarkActive(self.now) or not isMark(cfg.help_command)
+end
+local reportInputs={'session','ped','demo','directionKnown','gender','my_nick'}
+for key in pairs(preferences.radioVariables)do
+    if key~='duration'then reportInputs[#reportInputs+1]=key end
+end
+local function code0Ready(kind,state,cfg)
+    local limit=cfg.code0_health or 25
+    return kind=='code0' and core.finite(limit) and core.finite(state.health) and state.health>0 and state.health<=limit
+end
+local function settingsEqual(a,b)
+    if a==b then return true end
+    if type(a)~='table'or type(b)~='table'then return false end
+    for k,v in pairs(a)do if not settingsEqual(v,b[k])then return false end end
+    for k in pairs(b)do if a[k]==nil then return false end end
+    return true
+end
+local function previewKey(kind,state,cfg,revision,includeHelp)
+    local key={kind=kind,cfg=cfg,revision=revision,includeHelp=includeHelp,critical=code0Ready(kind,state,cfg)}
+    local source=routine(kind) and cfg.patrol or cfg
+    local template=source[kind..'_template'] or ''
+    key.trackDuration=template:find('{duration}',1,true) or includeHelp and (cfg.help_command or ''):find('{duration}',1,true)
+    if key.trackDuration then key.duration=state.duration end
+    for _,name in ipairs(reportInputs)do key[name]=state[name] end
+    -- The game installs a new validated library and increments its revision on
+    -- edits. Snapshot settings only for callers without that version contract.
+    key.settings=revision==nil and model.copy(cfg)or nil
+    key.rpText=revision==nil and model.copy(state.rpText)or state.rpText
+    key.map_grid=revision==nil and model.copy(state.map_grid)or state.map_grid
+    return key
+end
+local function samePreview(key,kind,state,cfg,revision,includeHelp)
+    if key.kind~=kind or key.cfg~=cfg or key.revision~=revision or key.includeHelp~=includeHelp or
+        key.critical~=code0Ready(kind,state,cfg) or key.trackDuration and key.duration~=state.duration then return false end
+    for _,name in ipairs(reportInputs)do if key[name]~=state[name]then return false end end
+    if revision~=nil then return key.rpText==state.rpText and key.map_grid==state.map_grid end
+    return settingsEqual(key.settings,cfg) and settingsEqual(key.rpText,state.rpText) and settingsEqual(key.map_grid,state.map_grid)
 end
 function Controller:offer(kind,automatic,count)
     local cfg=self.env.settings()
@@ -146,11 +182,14 @@ function Controller:offer(kind,automatic,count)
     end
     if self.pending and automatic and not (routine(self.pending.kind) or
         (kind=='code0' and self.pending.kind=='shots')) then return false end
-    local plan,err=M.prepare(kind,self.state,cfg,self.env.codec,self.now,self.life,{includeHelp=self:includeHelp(cfg)})
+    local includeHelp=self:includeHelp(cfg)
+    local revision=self.env.revision and self.env.revision()
+    local plan,err=M.prepare(kind,self.state,cfg,self.env.codec,self.now,self.life,{includeHelp=includeHelp})
     if not plan then if not automatic then self:note('Доклад не подготовлен: '..tostring(err)) end;return false end
     self.serial=self.serial+1
     self.pending={kind=kind,plan=plan,token=self.serial,offeredAt=self.now,updatedAt=self.now,
-        hits=count or 0,busy=self.state.busy,automatic=automatic}
+        hits=count or 0,busy=self.state.busy,automatic=automatic,
+        inputKey=previewKey(kind,self.state,cfg,revision,includeHelp)}
     self.armed=false;self.wasY=nil;self.wasN=nil;self.intent=nil
     if self.env.offered then pcall(self.env.offered,kind) end
     return true
@@ -233,8 +272,15 @@ function Controller:tick(state,now,input)
         if p.kind=='shots' or p.kind=='code0' then self.cooldowns[p.kind]=now end
         self.pending=nil;self.intent=nil;self:note('Время подтверждения истекло. Отправок нет.');return false
     end
-    local fresh,err=M.prepare(p.kind,state,cfg,self.env.codec,now,self.life,{includeHelp=self:includeHelp(cfg)})
-    if not fresh then self.pending=nil;self.intent=nil;self:note('Доклад отменён: '..tostring(err));return false end
+    local includeHelp=self:includeHelp(cfg)
+    local revision=self.env.revision and self.env.revision()
+    local fresh=p.plan
+    if not samePreview(p.inputKey,p.kind,state,cfg,revision,includeHelp)then
+        local err
+        fresh,err=M.prepare(p.kind,state,cfg,self.env.codec,now,self.life,{includeHelp=includeHelp})
+        if not fresh then self.pending=nil;self.intent=nil;self:note('Доклад отменён: '..tostring(err));return false end
+        p.inputKey=previewKey(p.kind,state,cfg,revision,includeHelp)
+    end
     if fresh.alert.fingerprint~=p.plan.alert.fingerprint or state.busy~=p.busy then
         self.serial=self.serial+1;p.token=self.serial;p.plan=fresh;p.busy=state.busy;p.updatedAt=now;p.drawnAt=nil;p.firstPaintAt=nil
         self.armed=false;self.wasY=nil;self.wasN=nil;self.intent=nil

@@ -316,11 +316,15 @@ end
 
 context=sceneServices.chatPerf:wrap('context',context)
 -- Native scene reads only: visible, loaded nearby peds; no online-ID sweep.
-local function bodyPointVisible(cx, cy, cz, x, y, z, inVehicle, ped)
+local function bodyPointVisible(cx, cy, cz, x, y, z, inVehicle, ped, budget)
     if isLineOfSightClear(cx, cy, cz, x, y, z, true, true, false, true, false) == true then return true end
     if not inVehicle then return false end
     -- Keep vehicle/body collisions enabled. Only native see-through materials
     -- (e.g. glass) may pass; never ignore an occupant's whole vehicle.
+    if budget then
+        if budget.remaining==0 then return false end
+        budget.remaining=budget.remaining-1
+    end
     local hit,colPoint = optionalRead('processLineOfSight', cx, cy, cz, x, y, z,
         true, true, false, true, true, true, false, false)
     if hit==false then return true end
@@ -333,39 +337,50 @@ local function bodyPointVisible(cx, cy, cz, x, y, z, inVehicle, ped)
     return false
 end
 
-local function visiblePed(ped, maxDistance)
-    if not connectionKey() or not localAlive() or not core.finite(ped) or ped < 0 or ped > 2147483647 or
+function sceneServices.pedObserver(session)
+    if not session or not localAlive() then return nil end
+    local lx,ly,lz=getCharCoordinates(PLAYER_PED)
+    local cx,cy,cz=getActiveCameraCoordinates()
+    if not(core.finite(lx)and core.finite(ly)and core.finite(lz)and core.finite(cx)and core.finite(cy)and core.finite(cz))then return nil end
+    return {lx=lx,ly=ly,lz=lz,cx=cx,cy=cy,cz=cz,interior=optionalRead('getCharActiveInterior',PLAYER_PED)}
+end
+sceneServices.carPedOffsets={.8,.55,.3,.05}
+sceneServices.footPedOffsets={.8,.2,-.25}
+function sceneServices.observePed(ped,maxDistance,observer)
+    if not observer or not core.finite(ped) or ped < 0 or ped > 2147483647 or
         ped ~= math.floor(ped) or ped == PLAYER_PED or not core.finite(maxDistance) or
         maxDistance < 3 or maxDistance > 200 or doesCharExist(ped) ~= true or
         isCharDead(ped) ~= false or isCharOnScreen(ped) ~= true then return nil end
-    local ownInterior=optionalRead('getCharActiveInterior',PLAYER_PED)
-    local otherInterior=optionalRead('getCharActiveInterior',ped)
-    if not core.pedAreaCompatible(ownInterior,otherInterior)then return nil end
-    local inVehicle = optionalRead('isCharInAnyCar', ped)
-    if type(inVehicle) ~= 'boolean' then return nil end
-    local lx, ly, lz = getCharCoordinates(PLAYER_PED)
     local x, y, z = getCharCoordinates(ped)
-    local cx, cy, cz = getActiveCameraCoordinates()
-    if not (core.finite(lx) and core.finite(ly) and core.finite(lz) and core.finite(x) and
-        core.finite(y) and core.finite(z) and core.finite(cx) and core.finite(cy) and core.finite(cz)) then return nil end
-    local dx, dy, dz = lx - x, ly - y, lz - z
-    local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
-    if not core.finite(distance) or distance > maxDistance then return nil end
-    local visibleOffsets = {}
-    local offsets = inVehicle and {.8, .55, .3, .05} or {.8, .2, -.25}
-    for _, offset in ipairs(offsets) do
-        if bodyPointVisible(cx, cy, cz, x, y, z + offset, inVehicle, ped) then
-            visibleOffsets[#visibleOffsets + 1] = offset
+    if not(core.finite(x)and core.finite(y)and core.finite(z))then return nil end
+    local dx,dy,dz=observer.lx-x,observer.ly-y,observer.lz-z
+    local squared=dx*dx+dy*dy+dz*dz
+    if squared>maxDistance*maxDistance or not core.pedAreaCompatible(observer.interior,optionalRead('getCharActiveInterior',ped))then return nil end
+    local inVehicle=optionalRead('isCharInAnyCar',ped)
+    if type(inVehicle)~='boolean'then return nil end
+    return {ped=ped,x=x,y=y,z=z,distance=math.sqrt(squared),inVehicle=inVehicle,
+        offsets=inVehicle and sceneServices.carPedOffsets or sceneServices.footPedOffsets,observer=observer}
+end
+local function visiblePed(ped,maxDistance,observed,budget)
+    local visual=observed or sceneServices.observePed(ped,maxDistance,sceneServices.pedObserver(connectionKey()))
+    if not visual then return nil end
+    local camera=visual.observer
+    local bestScore
+    for i,offset in ipairs(visual.offsets)do
+        local scores=visual.scores
+        local score=scores and scores[i]
+        if (not scores or score and(not bestScore or score<bestScore))and
+            bodyPointVisible(camera.cx,camera.cy,camera.cz,visual.x,visual.y,visual.z+offset,visual.inVehicle,ped,budget)then
+            if not scores then return visual end
+            bestScore=score
         end
     end
-    if #visibleOffsets == 0 then return nil end
-    return {x = x, y = y, z = z, distance = distance, cx = cx, cy = cy, cz = cz,
-        inVehicle = inVehicle, visibleOffsets = visibleOffsets}
+    if bestScore then return visual,bestScore end
 end
 
-local function inspectPed(ped, expected, maxDistance, observed)
+local function inspectPed(ped, expected, maxDistance, observed, budget)
     -- Identity is read after visibility/range/obstacle checks, never for a hidden/far ped.
-    local visual = observed or visiblePed(ped, maxDistance)
+    local visual = observed or visiblePed(ped, maxDistance,nil,budget)
     if not visual then return nil end
     local mapped, id = sampGetPlayerIdByCharHandle(ped)
     if mapped ~= true or not core.validId(id) or sampIsPlayerConnected(id) ~= true then return nil end
@@ -379,14 +394,22 @@ local function inspectPed(ped, expected, maxDistance, observed)
     return {ped = ped, id = id, name = nickname}
 end
 
-local function acquireTarget(maxDistance)
-    if not connectionKey() or not localAlive() or type(PLAYER_HANDLE) ~= 'number' then return nil end
+local function acquireTarget(maxDistance,aimAt)
+    local session=connectionKey()
+    if not session or not localAlive() or type(PLAYER_HANDLE)~='number'then return nil end
+    local budget
     local aimed, ped = optionalRead('getCharPlayerIsTargeting', PLAYER_HANDLE)
     if aimed==true then
-        local native=inspectPed(ped,nil,maxDistance)
+        budget={remaining=12}
+        local native=inspectPed(ped,nil,maxDistance,nil,budget)
         if native then return native end
         -- A native lock can be stale or point at a non-player. Continue the visible
         -- camera selection, including friendly officers, with the same checks.
+    end
+    if aimAt then
+        local lastGunfire=sceneServices.lastGunfireSession==session and sceneServices.lastGunfirePed==PLAYER_PED and sceneServices.lastGunfireAt
+        if not sceneServices.targetModule.aimFallbackAllowed(aimAt,sceneServices.aimFallbackAt,lastGunfire,optionalRead('isKeyDown',0x01)==true)then return nil end
+        sceneServices.aimFallbackAt=aimAt
     end
     local width, height = optionalRead('getScreenResolution')
     if not core.finite(width) or not core.finite(height) or width < 300 or height < 300 then
@@ -399,40 +422,28 @@ local function acquireTarget(maxDistance)
     if type(peds) ~= 'table' then return nil, 'Список загруженных персонажей недоступен.' end
     local anchorX,anchorY=width*.5,height*.5
     local sample=sceneServices.aimSample;local age=sample and core.elapsed(studioClock,sample.at)
-    if sample and age and age<=1500 and sample.session==connectionKey()and sample.ped==PLAYER_PED and
+    if sample and age and age<=1500 and sample.session==session and sample.ped==PLAYER_PED and
         (sample.mode==53 or sample.mode==55)and optionalRead('isCharInAnyCar',PLAYER_PED)==false and optionalRead('isButtonPressed',0,6)==true then anchorX,anchorY=width*.53,height*.40 end
-    local seen, count, best, bestScore, secondScore = {}, 0
-    for _, candidate in pairs(peds) do
-        count = count + 1
-        if count > 2048 then return nil, 'Слишком много персонажей для однозначного выбора.' end
-        if core.finite(candidate) and candidate >= 0 and candidate == math.floor(candidate) and not seen[candidate] then
-            seen[candidate] = true
-            local visual = visiblePed(candidate, maxDistance)
-            if visual then
-                local score
-                -- Accept looking at the torso as well as the upper body.
-                for _, offset in ipairs(visual.visibleOffsets) do
-                    local projected, wx, wy = optionalRead('convert3DCoordsToScreenEx', visual.x, visual.y, visual.z + offset, true, true)
-                    if projected == true and core.finite(wx) and core.finite(wy) then
-                        local candidateScore = core.cameraScore(wx, wy, width, height,anchorX,anchorY)
-                        if candidateScore ~= nil and (score == nil or candidateScore < score) then score = candidateScore end
-                    end
-                end
-                if score ~= nil then
-                    local target = inspectPed(candidate, nil, maxDistance, visual)
-                    if target then
-                        if bestScore == nil or score < bestScore then
-                            secondScore, bestScore, best = bestScore, score, target
-                        elseif secondScore == nil or score < secondScore then secondScore = score end
-                    end
-                end
+    local observer=sceneServices.pedObserver(session)
+    if not observer then return nil end
+    budget=budget or {remaining=12}
+    return sceneServices.targetModule.findCrosshair(peds,function(candidate)
+        local visual=sceneServices.observePed(candidate,maxDistance,observer)
+        if not visual then return nil end
+        for i,offset in ipairs(visual.offsets)do
+            local projected,x,y=optionalRead('convert3DCoordsToScreenEx',visual.x,visual.y,visual.z+offset,true,true)
+            local score=projected==true and core.cameraScore(x,y,width,height,anchorX,anchorY)or nil
+            if score then
+                visual.scores=visual.scores or {}
+                visual.scores[i]=score
+                visual.score=math.min(visual.score or math.huge,score)
             end
         end
-    end
-    if best and secondScore and secondScore - bestScore <= .12 then
-        return nil, 'В центре несколько игроков. Наведите камеру точнее и повторите X.'
-    end
-    return best
+        if visual.score then return visual end
+    end,function(visual)
+        local seen,score=visiblePed(visual.ped,maxDistance,visual,budget)
+        if seen then return inspectPed(visual.ped,nil,maxDistance,seen),score end
+    end)
 end
 
 local function inspectSelected(target, settings)
@@ -699,6 +710,7 @@ sceneServices.nearby=require('pa26_nearby').new({settings=function()return works
     end,select=function(t)return workspace:selectTarget(t)end})
 -- UI callbacks share the forward-declared game-loop clock.
 alerts=alertModule.new({settings=function() return workspace.library.alerts end,codec=codec,log=pushLog,
+    revision=function()return workspace.libraryRevision end,
     shortcuts=function()return workspace.library.alert_shortcuts end,
     offered=function(kind)
         runtime:cancel('Открыто подтверждение доклада.');pendingWheelClick=nil
@@ -714,6 +726,7 @@ alerts=alertModule.new({settings=function() return workspace.library.alerts end,
         local ok=workspace:request({kind='startPlan',plan=plan,returnTo='quick'})
         return ok,not ok and workspace.status or nil
     end})
+alerts.tick=sceneServices.chatPerf:wrap('alertsTick',alerts.tick)
 local confirmationInput=inputModule.new()
 sceneServices.assistInput=inputModule.new()
 local function startAutomatic(plan)
@@ -906,7 +919,10 @@ workspace.env.targetRetention=function(target)
 end
 sceneServices.bulletins=require('pa26_stolen_bulletin').new(function()return workspace.library.vehicle.copilot end)
 sceneServices.copilot=require('pa26_copilot').new({vehicle=sceneServices.vehicle,settings=function()return workspace.library.vehicle.copilot end,
+    revision=function()return workspace.libraryRevision end,
+    colleagueContext=function()return sceneServices.colleagues.snapshot end,
     bulletin=function(now)return sceneServices.bulletins:view(now,workspace.library.map_grid)end,
+    bulletinRevision=function(now)local b=sceneServices.bulletins:current(now);return b and b.revision or false end,
     position=function()return sceneServices.mapState end,
     profile=function()return workspace.library.profile end,codec=codec,equal=patrolSession.env.equal,driver=sceneServices.readDriver,driverAccount=sceneServices.readDriverAccount,taserActive=function(s)return taser:activeFor(s)end,start=startAutomatic,
     driverSeated=function(car,driver)
@@ -914,6 +930,7 @@ sceneServices.copilot=require('pa26_copilot').new({vehicle=sceneServices.vehicle
     end,
     notice=function(message)if sceneServices.userWarning then sceneServices.userWarning(message)end end,
     cancel=function(token,reason)local q=workspace.executor.queue;if q and q.plan.copilotAction and q.plan.copilotAction.token==token then workspace.executor:cancel(reason)end end})
+sceneServices.copilot.tick=sceneServices.chatPerf:wrap('copilotTick',sceneServices.copilot.tick)
 sceneServices.copilotUi=require 'pa26_copilot_ui'
 sceneServices.refreshFastPt=function(state,now)
     local c=sceneServices.copilot;local request=sceneServices.fastPtRequest;sceneServices.fastPtRequest=nil
@@ -2415,20 +2432,21 @@ local function safeHudDraw(callback)
     sceneServices.rendering=false
 end
 
+sceneServices.drawHudWidgets=sceneServices.chatPerf:wrap('hudDraw',function()
+    local fonts={body=hudFont,heading=hudHeadingFont}
+    taser:reserve(imgui,hud,fonts);sceneServices.copilotUi.reserve(sceneServices.copilot,imgui,hud,fonts,hud.equipmentHeight);alerts:measure(imgui,hud,fonts);taser:place(imgui,hud,fonts);sceneServices.copilotUi.place(sceneServices.copilot,imgui,hud,fonts)
+    if hud.settings.visible and not alerts.suppressHud then hud:draw(imgui,hudFont,hudHeadingFont) end
+    hud:drawNotices(imgui,hudFont,hudHeadingFont)
+    alerts:draw(imgui,hud,fonts)
+    taser:draw(imgui,hud,fonts)
+    sceneServices.copilotUi.drawHud(sceneServices.copilot,imgui,hud.theme)
+    notifications:draw(imgui,fonts,noticeAvoid())
+end,sceneServices.perfModule.uiClock)
 widgetFrame = imgui.OnFrame(function()
     -- No dependency on the settings window, radial wheel or their UI error flag.
     return not shutdown and focused and hud.connected and (hud.settings.visible or alerts:visible() or taser:view().visible or notifications:view().visible or sceneServices.copilot:view().visible) and not hud.failed
 end, function() safeHudDraw(beforeUiFrame) end, function()
-    safeHudDraw(function()
-        local fonts={body=hudFont,heading=hudHeadingFont}
-        taser:reserve(imgui,hud,fonts);sceneServices.copilotUi.reserve(sceneServices.copilot,imgui,hud,fonts,hud.equipmentHeight);alerts:measure(imgui,hud,fonts);taser:place(imgui,hud,fonts);sceneServices.copilotUi.place(sceneServices.copilot,imgui,hud,fonts)
-        if hud.settings.visible and not alerts.suppressHud then hud:draw(imgui,hudFont,hudHeadingFont) end
-        hud:drawNotices(imgui,hudFont,hudHeadingFont)
-        alerts:draw(imgui,hud,fonts)
-        taser:draw(imgui,hud,fonts)
-        sceneServices.copilotUi.drawHud(sceneServices.copilot,imgui,hud.theme)
-        notifications:draw(imgui,fonts,noticeAvoid())
-    end)
+    safeHudDraw(sceneServices.drawHudWidgets)
 end)
 widgetFrame.LockPlayer, widgetFrame.HideCursor = false, true
 subscriptions[#subscriptions + 1] = widgetFrame
@@ -3232,7 +3250,15 @@ local function connectChatFilters()
         local previous
         if type(previousDamageHandler)=='function' then previous=previousDamageHandler(id,amount,weapon,bodypart);if previous==false then return false end end
         alerts:takeDamage(id,amount,weapon,bodypart)
-        if core.finite(amount)and amount>0 then sceneServices.copilot:damage(id,weapon,studioClock);taser:damage(weapon)end
+        if core.finite(amount)and amount>0 then
+            local state=alerts.state
+            if state and state.session and core.validId(id)and id~=state.localId and alertModule.firearm(weapon,true)then
+                sceneServices.lastGunfireAt=studioClock
+                sceneServices.lastGunfireSession=state.session
+                sceneServices.lastGunfirePed=state.ped
+            end
+            sceneServices.copilot:damage(id,weapon,studioClock);taser:damage(weapon)
+        end
         return previous
     end
     events.onSendTakeDamage=damageHandler
@@ -3445,6 +3471,8 @@ local function updateGame()
     workspace:refreshTarget()
     hud.target=workspace.targets:view()
     if ctx.session ~= previousSession then
+        sceneServices.aimFallbackAt=nil
+        sceneServices.lastGunfireAt=nil;sceneServices.lastGunfireSession=nil;sceneServices.lastGunfirePed=nil
         sceneServices.chatEpoch=sceneServices.chatEpoch+1
         if sceneServices.chatBridge then sceneServices.chatBridge.seen={};sceneServices.chatBridge.pending=nil end
         sceneServices.manualSpeechAt=nil
@@ -3595,6 +3623,10 @@ local function updateGame()
     local procedureKey=confirmationInput:poll(procedureRows,cursorAllowed and not alerts.pending,physicalKeys)
     if procedureKey then env.wheelNavigate({kind='procedure',id='procedure-'..procedureKey,category='wanted'})end
     alertState=patrolSession:values(alertState,patrolSession.data.active)
+    -- The patrol projection copies its input. Use the validated settings
+    -- references for the alert preview key so identical frames stay cached.
+    alertState.rpText=workspace.library.rp_text
+    alertState.map_grid=workspace.library.map_grid
     local alertKeys=physicalKeys
     alertState.keyboardAvailable=alertKeys~=nil
     local alertConsumed=alerts:tick(alertState,now,alertKeys or {physical=true,y=true,n=true,mods=true})or shortcutAlert~=nil or patrolKey~=nil or procedureKey~=nil
@@ -3933,20 +3965,13 @@ function main()
             if workspace.library.settings.aim_select_control=='game'then return optionalRead('isButtonPressed',0,6)end
             return optionalRead('isKeyDown',0x02)
         end,
-        acquire=function()
-            local aimed,ped=optionalRead('getCharPlayerIsTargeting',PLAYER_HANDLE)
-            if aimed==true then
-                local native=inspectPed(ped,nil,workspace.library.settings.retain_distance)
-                if native then return native end
-            end
+        acquire=function(now)
             -- Friendly teammates may have no native weapon lock. RMB must use
-            -- the same visible gaze selection as X instead of silently failing.
-            local now=getGameTimer();local age=sceneServices.aimFallbackAt and core.elapsed(now,sceneServices.aimFallbackAt)
-            if age and age<250 then return nil end
-            sceneServices.aimFallbackAt=now
-            return acquireTarget(workspace.library.settings.retain_distance)
+            -- the same visible gaze selection as X outside the firing window.
+            return acquireTarget(workspace.library.settings.retain_distance,now)
         end,
         select=function(target)return workspace:selectTarget(target)end})
+    sceneServices.aimPicker.tick=sceneServices.chatPerf:wrap('aimTick',sceneServices.aimPicker.tick)
     require('pa26_startup').ready(getWorkingDirectory())
     local started, drawReported = false, false
     while true do

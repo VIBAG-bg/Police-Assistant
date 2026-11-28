@@ -36,9 +36,13 @@ function B:correct(fields,now,revision)
  end
  self.serial=self.serial+1;out.revision=self.serial;out.source='manual';self.data=out;return true
 end
-function B:view(now,map)
+function B:current(now)
  local cfg=self.settings();local row=self.data;local age=row and core.elapsed(now,row.at)
  if not cfg.stolen_enabled or not row or not age or age>cfg.stolen_ttl_ms then return nil end
+ return row,age,cfg
+end
+function B:view(now,map)
+ local row,age,cfg=self:current(now);if not row then return nil end
  local out=model.copy(row);out.remaining=math.max(0,math.ceil((cfg.stolen_ttl_ms-age)/1000))
  local zone=M.zone(row.area);local cell=zone and map and grid.cell(map,zone.x,zone.y,0)
  if cfg.stolen_highlight and map and map.enabled then out.targetCell=cell;out.targetLabel=cell and('УГОН: '..row.area..' ['..cell.label..'] · район приблизительно')or nil end

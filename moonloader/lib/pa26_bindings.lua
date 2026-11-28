@@ -270,9 +270,9 @@ M.featureKeys={{'field','share_shortcut','Передать OOC-координа�
 for i=1,vehicleSettings.phraseCount do M.featureKeys[#M.featureKeys+1]={'vehicle','phrase_'..i..'_shortcut','Мегафон · требование '..i}end
 for _,row in ipairs(assistSettings.keys)do M.featureKeys[#M.featureKeys+1]={'assist',row[1],row[2]}end
 function M.validateAlerts(raw)
-    local out=M.alertDefaults()
-    if raw==nil then return out end -- Optional extension: keep existing schema-3 libraries.
+    if raw==nil then return M.alertDefaults() end -- Optional extension: keep existing schema-3 libraries.
     if type(raw)~='table' then return nil,'Неверные настройки связи.' end
+    local out={}
     for _,key in ipairs({'enabled','on_duty','auto_shots','include_sd'}) do
         if type(raw[key])~='boolean' then return nil,'Неверный флаг связи: '..key end;out[key]=raw[key]
     end

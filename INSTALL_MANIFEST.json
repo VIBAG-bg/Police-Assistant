@@ -7,7 +7,7 @@
     },
     {
       "path": "lib\\pa26_alerts.lua",
-      "sha256": "4623d5a27273d15a08620d0a87ae864dfa14441c6360b0cf6523aa0e35533b5b"
+      "sha256": "6eb63268f88c693183eab0ac68bd1d612e10a102881dd1deb9efe79a5ef70552"
     },
     {
       "path": "lib\\pa26_assist_settings.lua",
@@ -55,7 +55,7 @@
     },
     {
       "path": "lib\\pa26_bindings.lua",
-      "sha256": "90be6c32f2d5f79b4030a26d4482e68207fdebaeaa123d31dc6a1cdececcc2df"
+      "sha256": "428cc0f63bb53024b6f367ea42e8042c5aae624ae26839af7c136c9ff233a02d"
     },
     {
       "path": "lib\\pa26_case_forms.lua",
@@ -87,7 +87,7 @@
     },
     {
       "path": "lib\\pa26_chat_perf.lua",
-      "sha256": "a30ab11fc9f97c2f88cffad894c2f04167331c4b0bd33f4dd9476d218af0596a"
+      "sha256": "fa80b07b26345ddb3669175069c9a6e50c41c1f5b96ed0a1b710f1defcfb01cb"
     },
     {
       "path": "lib\\pa26_chat_text.lua",
@@ -111,7 +111,7 @@
     },
     {
       "path": "lib\\pa26_copilot.lua",
-      "sha256": "eedb93683a4c899ac35480e8d64afb030bf7b4cc0204f0472ec9f3db941a22f7"
+      "sha256": "850af8fe91e5cb56e1127469cdde02d4da48cdb2312bc2a0034963233535535d"
     },
     {
       "path": "lib\\pa26_copilot_incident.lua",
@@ -487,7 +487,7 @@
     },
     {
       "path": "lib\\pa26_stolen_bulletin.lua",
-      "sha256": "80bfe712d16ccf4cadadff3b47873e118118045651e959711ba821e2cb1fdf1a"
+      "sha256": "bd24561d9c31a17980e639661576427f75848c95aa15d8ab5dec08f50838ed3a"
     },
     {
       "path": "lib\\pa26_studio.lua",
@@ -495,7 +495,7 @@
     },
     {
       "path": "lib\\pa26_target.lua",
-      "sha256": "7239b6ca84ba5c57386b7b603abac092e28d7d0eb6824e017797c0eeee7c8da2"
+      "sha256": "1f57f0ff27b3a3e35fd3293b7b40b98a9cd292c551f69efb9b8dc4087a76f7b6"
     },
     {
       "path": "lib\\pa26_taser.lua",
@@ -623,7 +623,7 @@
     },
     {
       "path": "police_assistant_2026.lua",
-      "sha256": "ea30fc2c1c5ec59987b4d4acbcd72c98957de494d4d78b6b62a5669be3f917d6"
+      "sha256": "6de67016edc47f4e304cff585cc1fbee09f1371746364e885e71016851281b54"
     },
     {
       "path": "resource\\pa26\\banner-bmw-lamborghini.png",

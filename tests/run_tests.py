@@ -135,6 +135,7 @@ test_names.extend(['test_map_grid.lua','test_map_adapter.lua','test_map_integrat
 test_names.extend(['test_manual_chat.lua','test_window_persistence.lua','test_wanted_detached.lua','test_manual_live.lua'])
 test_names.append('test_alert_mark0472.lua')
 test_names.append('test_rp_context0473.lua')
+test_names.append('test_combat_hotfix0473.lua')
 test_names.extend(['test_editor0370.lua','test_manual_channels.lua'])
 test_names.extend(['test_interior_selection.lua','test_timing0372.lua'])
 test_names.append('test_updater.lua')

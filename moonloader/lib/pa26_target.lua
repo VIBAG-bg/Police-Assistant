@@ -105,6 +105,48 @@ function Tracker:view()
     out.status=labels[self.state]
     return out
 end
+function M.aimFallbackAllowed(now,lastScan,lastGunfire,firing)
+    if firing then return false end
+    local gunfireAge=lastGunfire and core.elapsed(now,lastGunfire)
+    local scanAge=lastScan and core.elapsed(now,lastScan)
+    return (not gunfireAge or gunfireAge>=1500)and(not scanAge or scanAge>=600)
+end
+
+-- The projected score is a lower bound on the score of any visible body point.
+-- Inspect three people at most. An untested rival near the winner stays ambiguous.
+function M.findCrosshair(peds,project,inspect)
+    local seen,shortlist={},{}
+    local count,excludedScore=0,math.huge
+    for _,ped in pairs(peds)do
+        count=count+1
+        if count>2048 then return nil,'Слишком много персонажей для однозначного выбора.'end
+        if core.finite(ped)and ped>=0 and ped%1==0 and not seen[ped]then
+            seen[ped]=true
+            local row=project(ped)
+            if row then
+                local slot=#shortlist+1
+                while slot>1 and row.score<shortlist[slot-1].score do slot=slot-1 end
+                if slot<=3 then
+                    table.insert(shortlist,slot,row)
+                    if #shortlist>3 then excludedScore=math.min(excludedScore,table.remove(shortlist).score)end
+                else excludedScore=math.min(excludedScore,row.score)end
+            end
+        end
+    end
+    local best,bestScore,secondScore=nil,math.huge,math.huge
+    for _,row in ipairs(shortlist)do
+        local target,score=inspect(row)
+        if target then
+            if score<bestScore then secondScore,bestScore,best=bestScore,score,target
+            else secondScore=math.min(secondScore,score)end
+        end
+    end
+    if best and math.min(secondScore,excludedScore)-bestScore<=.12 then
+        return nil,'В центре несколько игроков. Наведите камеру точнее и повторите X.'
+    end
+    return best
+end
+
 local Aim={};Aim.__index=Aim
 function M.aim(env)
     return setmetatable({env=env,armed=false},Aim)
@@ -129,7 +171,7 @@ function Aim:tick(ctx,now,settings,locked)
     local age=core.elapsed(now,self.started)
     local delay=settings.aim_select_delay_ms
     if not core.finite(delay)or delay<0 or delay>2000 or not age or age<delay then return false end
-    local found,target=pcall(self.env.acquire)
+    local found,target=pcall(self.env.acquire,now)
     if not found or not core.capturedTargetValid(target)then return false end
     local selected,result=pcall(self.env.select,target)
     if selected and result==true then self.consumed=true;return true end
