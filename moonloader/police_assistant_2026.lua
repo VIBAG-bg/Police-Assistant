@@ -322,7 +322,7 @@ local function bodyPointVisible(cx, cy, cz, x, y, z, inVehicle, ped, budget)
     -- Keep vehicle/body collisions enabled. Only native see-through materials
     -- (e.g. glass) may pass; never ignore an occupant's whole vehicle.
     if budget then
-        if budget.remaining==0 then return false end
+        if budget.remaining==0 then return nil end -- The point is untested, not occluded.
         budget.remaining=budget.remaining-1
     end
     local hit,colPoint = optionalRead('processLineOfSight', cx, cy, cz, x, y, z,
@@ -365,17 +365,21 @@ local function visiblePed(ped,maxDistance,observed,budget)
     local visual=observed or sceneServices.observePed(ped,maxDistance,sceneServices.pedObserver(connectionKey()))
     if not visual then return nil end
     local camera=visual.observer
-    local bestScore
+    local bestScore,unchecked
     for i,offset in ipairs(visual.offsets)do
         local scores=visual.scores
         local score=scores and scores[i]
-        if (not scores or score and(not bestScore or score<bestScore))and
-            bodyPointVisible(camera.cx,camera.cy,camera.cz,visual.x,visual.y,visual.z+offset,visual.inVehicle,ped,budget)then
-            if not scores then return visual end
-            bestScore=score
+        if not scores or score and(not bestScore or score<bestScore)then
+            local clear=bodyPointVisible(camera.cx,camera.cy,camera.cz,visual.x,visual.y,visual.z+offset,visual.inVehicle,ped,budget)
+            if clear then
+                if not scores then return visual end
+                bestScore=score
+            elseif clear==nil and score then
+                unchecked=math.min(unchecked or math.huge,score)
+            end
         end
     end
-    if bestScore then return visual,bestScore end
+    return bestScore and visual or nil,bestScore,unchecked
 end
 
 local function inspectPed(ped, expected, maxDistance, observed, budget)
@@ -441,8 +445,10 @@ local function acquireTarget(maxDistance,aimAt)
         end
         if visual.score then return visual end
     end,function(visual)
-        local seen,score=visiblePed(visual.ped,maxDistance,visual,budget)
-        if seen then return inspectPed(visual.ped,nil,maxDistance,seen),score end
+        local seen,score,unchecked=visiblePed(visual.ped,maxDistance,visual,budget)
+        if not seen then return nil,nil,unchecked end
+        local target=inspectPed(visual.ped,nil,maxDistance,seen)
+        if target then return target,score,unchecked end
     end)
 end
 

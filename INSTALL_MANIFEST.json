@@ -495,7 +495,7 @@
     },
     {
       "path": "lib\\pa26_target.lua",
-      "sha256": "1f57f0ff27b3a3e35fd3293b7b40b98a9cd292c551f69efb9b8dc4087a76f7b6"
+      "sha256": "23b02c7641c3e5474cd67c1631990ceaf4d3250f6e8b4c66a2ce33a7f07f320b"
     },
     {
       "path": "lib\\pa26_taser.lua",
@@ -623,7 +623,7 @@
     },
     {
       "path": "police_assistant_2026.lua",
-      "sha256": "6de67016edc47f4e304cff585cc1fbee09f1371746364e885e71016851281b54"
+      "sha256": "6c4a0eb5fd754b5a77f449c335d2da329b379b5bcca8210847c29aacfc10997b"
     },
     {
       "path": "resource\\pa26\\banner-bmw-lamborghini.png",

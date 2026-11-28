@@ -147,6 +147,16 @@ aim(f);eq(f.poolReads,reads+1);eq(f.transparentReads,12);eq(f.workspace.selected
 check(projections[7],'Projected off-crosshair candidates are discarded before LOS')
 f.step(599);eq(f.poolReads,reads+1)
 f.step(1);eq(f.poolReads,reads+2);eq(f.transparentReads,24)
+-- A failed native lock can spend part of the shared budget. An unchecked
+-- in-vehicle rival near the crosshair still prevents an ambiguous selection.
+f.aimed=true;f.aimedPed=105
+processLineOfSight=function(cx,cy,cz,x,y,z,...)
+    local hit=trace(cx,cy,cz,x,y,z,...)
+    if x==1 and math.abs(z-.05)<.001 then return false end
+    return hit
+end
+f.step(600);eq(f.poolReads,reads+3);eq(f.transparentReads,36)
+eq(f.workspace.selectedTarget,nil,'An unchecked rival must not be treated as hidden')
 onScriptTerminate(f.script)
 
 -- Profiling stays inert when disabled and logs only aggregate timings.

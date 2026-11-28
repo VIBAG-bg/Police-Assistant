@@ -133,12 +133,15 @@ function M.findCrosshair(peds,project,inspect)
             end
         end
     end
-    local best,bestScore,secondScore=nil,math.huge,math.huge
+    local best,bestScore,bestPossible,secondScore=nil,math.huge,math.huge,math.huge
     for _,row in ipairs(shortlist)do
-        local target,score=inspect(row)
-        if target then
-            if score<bestScore then secondScore,bestScore,best=bestScore,score,target
-            else secondScore=math.min(secondScore,score)end
+        local target,score,unchecked=inspect(row)
+        local possible=math.min(score or math.huge,unchecked or math.huge)
+        if target and score<bestScore then
+            secondScore=math.min(secondScore,bestPossible)
+            best,bestScore,bestPossible=target,score,possible
+        else
+            secondScore=math.min(secondScore,possible)
         end
     end
     if best and math.min(secondScore,excludedScore)-bestScore<=.12 then
