@@ -12,7 +12,7 @@ local function question(s,f,ui,label,key)
 end
 function M.settings(s,ui,cfg,cb)
     s:settingsHeading(ui,'Помощник розыска')
-    for _,r in ipairs({{'wanted_assistant_enabled','Включить помощник розыска'},{'wanted_enabled','Действия розыска доступны в меню'},{'wanted_intercept','Открывать помощник для /su и /wanted'},
+    for _,r in ipairs({{'wanted_assistant_enabled','Включить помощник розыска'},{'wanted_enabled','Действия розыска доступны в меню'},{'wanted_intercept','Предлагать выбор для /su и открывать список /wanted в PA'},
         {'wanted_require_life_ack','Спрашивать о ситуации после последней смерти'},{'allow_ooc','Показывать отдельную OOC-ветку'},
         {'wanted_reminder_enabled','Напоминать о проверке OOC-звёзд'},
         {'wanted_allow_remote','Разрешить /su ID для игрока в любой точке карты'},
@@ -44,7 +44,7 @@ function M.settings(s,ui,cfg,cb)
     cfg.wanted_reminder_title=s:field('Заголовок напоминания##wanted-reminder-title','wanted:reminder:title',cfg.wanted_reminder_title,512)
     cfg.wanted_reminder_text=s:field('Текст напоминания##wanted-reminder-text','wanted:reminder:text',cfg.wanted_reminder_text,4096,true,90)
     ui.text('Предпросмотр: '..cfg.wanted_reminder_title..' — '..cfg.wanted_reminder_text)
-    s:settingsHeading(ui,'Отыгровки розыска')
+    s:settingsHeading(ui,'Отыгровки розыска','Из профиля подставляются {department} (департамент), {rank} (звание), {my_name} (имя и фамилия) и {my_lastname} (фамилия). Пустые поля профиля пропускаются.','wanted-profile-fields')
     ui.text('Наши редактируемые фразы. Переменные: {device}, {ic_name}, {passport_number}, {appearance}, {game_group}, {game_reason}, {game_stars}, {game_category}, {game_item}, {facts}, {ooc_purpose}, {id}. Имя/номер используются после подтверждения паспорта. Дополнение с номером идёт после основной паспортной отыгровки; общий RP по приметам применяется, если своё описание не введено. Грамматический род: {gender:передал|передала}, выбирается в Профиле. Длинные реплики переносятся общей системой PA.')
     for _,r in ipairs(prefs.rpFields)do if r[1]:match('^wanted_')then
         cfg[r[1]]=s:field(r[2]..'##wanted-rp-'..r[1],'wanted-rp:'..r[1],cfg[r[1]],8192,true,90)

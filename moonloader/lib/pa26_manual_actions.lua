@@ -6,19 +6,24 @@ local excluded={su=true,wanted=true,r=true,rn=true,f=true,fn=true,d=true,df=true
 local targets={cuff=true,uncuff=true,push=true,hold=true,unhold=true,frisk=true,unmask=true,ticket=true,takelic=true,arrest=true,pt=true,unpt=true}
 M.targetHeads=targets
 local authorRP=require 'pa26_author_rp'
+local bodycamera='/me {gender:проверил|проверила} крепление нагрудной камеры AXON Body 3 на разгрузке и {gender:нажал|нажала} кнопку старта записи.\n/do Нагрудная боди-камера издала двойной звуковой сигнал, замигал красный индикатор записи аудио и видео.'
 function M.specs()
  local out={};for _,row in ipairs(require('pa26_server_commands').commands)do
   local head=row[1]:sub(2);if not excluded[head]then out[#out+1]={head=head,title=row[2],target=targets[head]==true}end
- end;out[#out+1]={head='mask',title='Надеть маску · подтверждено пользователем',target=false};return out
+ end
+ out[#out+1]={head='mask',title='Надеть маску · подтверждено пользователем',target=false}
+ out[#out+1]={head='bodycamera',title='Нагрудная боди-камера · подтверждено пользователем',target=false}
+ return out
 end
 function M.defaults()
  local out={enabled=true,rules={},mask_delay_ms=700,mask_cleanup_enabled=true,mask_cleanup_command='/offobject',frisk_mode='saved',
   frisk_primary_rp=authorRP.manual.frisk,frisk_full_rp=authorRP.frisk_full}
  for _,s in ipairs(M.specs())do out.rules[s.head]={enabled=s.head~='find'and s.head~='taser'and s.head~='pt'and s.head~='unpt',prefer_bind=false,
-  rp=authorRP.manual[s.head]or('/me {gender:открыл|открыла} служебный терминал и {gender:подготовил|подготовила} действие: '..s.title:lower()..'.')}end
+  rp=authorRP.manual[s.head]or(s.head=='bodycamera'and bodycamera or '/me {gender:открыл|открыла} служебный терминал и {gender:подготовил|подготовила} действие: '..s.title:lower()..'.')}end
  return out
 end
 local function validHead(head)return type(head)=='string'and #head<=32 and head:match('^[a-z][a-z0-9_]*$')and not head:match('^pa26')and not excluded[head]and head~='do'end
+local function extraRule(head)return head=='mask'or head=='bodycamera'end
 function M.validate(raw)
  local out=M.defaults();if raw==nil then return out end
  if type(raw)~='table'or type(raw.enabled)~='boolean'or type(raw.rules)~='table'then return nil,'Неверные настройки ручных команд.'end
@@ -37,7 +42,7 @@ function M.validate(raw)
  end
  local count=0
  for head,r in pairs(raw.rules)do
-  count=count+(head=='mask'and 0 or 1)
+  count=count+(extraRule(head)and 0 or 1)
   if count>64 or not validHead(head)or type(r)~='table'or type(r.enabled)~='boolean'or type(r.prefer_bind)~='boolean'or
    type(r.rp)~='string'or #r.rp>4096 or not core.validUtf8(r.rp)or r.rp:find('[%z\1-\8\11\12\14-\31]')then return nil,'Проверьте ручную команду и её RP-шаблон.'end
   local n=0;for line in(r.rp..'\n'):gmatch('(.-)\n')do if line:find('%S')then
@@ -51,7 +56,7 @@ function M.validate(raw)
   end
   out.rules[head]={enabled=r.enabled,prefer_bind=r.prefer_bind,rp=r.rp}
  end
- count=0;for head in pairs(out.rules)do if head~='mask'then count=count+1 end end;if count>64 then return nil,'Не больше 64 ручных команд и системной /mask.'end
+ count=0;for head in pairs(out.rules)do if not extraRule(head)then count=count+1 end end;if count>64 then return nil,'Не больше 64 ручных команд плюс /mask и /bodycamera.'end
  return out
 end
 function M.rule(lib,head)

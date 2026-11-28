@@ -3,7 +3,8 @@ local shared=require 'pa26_patrol_settings'
 local core=require 'pa26_core'
 local M={}
 M.variables={id=true,amount=true,basis=true,article=true,part=true,ic_name=true,passport_number=true,appearance=true,phone_number=true,phone_source=true,
-    device=true,game_reason=true,game_group=true,game_stars=true,game_category=true,game_item=true,ooc_purpose=true,facts=true}
+    device=true,game_reason=true,game_group=true,game_stars=true,game_category=true,game_item=true,ooc_purpose=true,facts=true,
+    department=true,rank=true,my_name=true,my_lastname=true}
 M.names={wanted='Розыск',wanted_list='Список преступников',fine='Штраф',mark='Пеленгация',clear='Снять технические OOC-звёзды'}
 M.oocReasons={{'tracking','Только RP-пеленгация через /setmark · 6.9–6.17'}}
 M.oocNotes={tracking='Только для /setmark: известный по RP номер, включённый телефон и отыгранная пеленгация. Снять OOC-звёзды сразу после завершения. Для /pt, Alcatraz и других механик OOC-звёзды запрещены (6.9–6.17, редакция 21.10.2026).'}
@@ -20,27 +21,27 @@ function M.defaults()
         wanted_assistant_enabled=true,wanted_intercept=true,wanted_require_life_ack=true,
         fine_intercept=true,mark_intercept=true,pm_rate=0,
         wanted_allow_remote=true,wanted_autofill_passport=true,wanted_id_as_passport=true,wanted_suggest_ooc=true,wanted_each_trait=false,
-        wanted_passport_number_rp="/do В карточке ориентировки указан номер паспорта: {passport_number}.",
-        wanted_generic_appearance_rp="/me {gender:зажал|зажала} кнопку тангенты рации и {gender:передал|передала} диспетчеру приметы подозреваемого.\n/do Диспетчер составил ориентировку на розыск по причине: {game_reason}.",
-        wanted_traits_rp="/todo Диспетчер, приметы подозреваемого: {appearance}*зажав кнопку тангенты рации.\n/do В ориентировке диспетчера указана причина: {game_reason}.",
+        wanted_passport_number_rp="/do В электронной карточке розыска указан проверенный номер паспорта: {passport_number}.",
+        wanted_generic_appearance_rp="/me {gender:зажал|зажала} кнопку тангенты рации, {gender:связался|связалась} с диспетчером {department} и {gender:продиктовал|продиктовала} приметы и направление движения подозреваемого.\n/do Диспетчер принял ориентировку и объявил подозреваемого в федеральный розыск по причине: {game_reason}.",
+        wanted_traits_rp="/todo Диспетчер, передаю ориентировку на розыск, приметы подозреваемого: {appearance}!*зажав кнопку тангенты плечевой рации и внося данные в базу.\n/do Диспетчер {department} зафиксировал приметы и объявил подозреваемого в розыск по причине: {game_reason}.",
         wanted_send_mode='direct',wanted_direct_command='/su {id} {game_category} {game_item}',wanted_open_command='/su {id}',wanted_list_command='/wanted',
         wanted_reminder_enabled=true,wanted_reminder_delay_ms=15000,wanted_reminder_snooze_ms=60000,wanted_reminder_show_ms=20000,
         wanted_reminder_title='Проверьте OOC-звёзды',
         wanted_reminder_text='Проверьте результат серверного выбора. Если вы выдали OOC-звёзды, снимите их вручную после нужного этапа. PA не подтверждает выдачу и не отправляет /clear.',
         wanted_command='',fine_command='/ticket {id} {amount} {basis}',mark_command='',wanted_verified=false,fine_verified=true,mark_verified=false,
         wanted_source='',fine_source='Подтверждено пользователем 29.10.2026: /ticket ID сумма причина',mark_source='',
-        wanted_passport_rp="/me {gender:сверил|сверила} паспортные данные на имя {ic_name} и {gender:передал|передала} ориентировку диспетчеру.\n/do В базе данных зафиксирован запрос на розыск по причине: {game_reason}.",
-        wanted_appearance_rp='/me зажал кнопку тангенты рации и передал диспетчеру известные приметы подозреваемого: {appearance}.',
+        wanted_passport_rp="/me {gender:зажал|зажала} кнопку тангенты на плечевой рации, {gender:связался|связалась} с диспетчером и {gender:продиктовал|продиктовала} паспортные данные на имя {ic_name}, внося их в карточку розыска.\n/do Диспетчер {department} подтвердил запрос и внёс гражданина в базу федерального розыска по статье: {game_reason}.",
+        wanted_appearance_rp='/me {gender:зажал|зажала} кнопку тангенты рации и {gender:передал|передала} диспетчеру известные приметы подозреваемого: {appearance}.',
         wanted_ooc_rp="/me {gender:ввёл|ввела} известный номер {phone_number} в служебный терминал и {gender:запросил|запросила} пеленгацию сигнала.\n/do На экране терминала отображается расчёт сектора по сигналу сотовой вышки.",
-        wanted_car_intro_rp="/me {gender:повернулся|повернулась} к бортовому компьютеру крузера, {gender:авторизовался|авторизовалась} в базе и {gender:открыл|открыла} карточку ориентировки.",
-        wanted_foot_intro_rp="/me {gender:снял|сняла} служебный КПК с пояса, {gender:разблокировал|разблокировала} терминал и {gender:открыл|открыла} карточку ориентировки.",
-        wanted_list_rp='/me открыв {device}, просмотрел список разыскиваемых.',
+        wanted_car_intro_rp="/me {gender:повернулся|повернулась} к бортовому компьютеру {department}, {gender:авторизовался|авторизовалась} в базе данных и {gender:открыл|открыла} карточку объявления в розыск.",
+        wanted_foot_intro_rp="/me {gender:достал|достала} служебный планшет {department}, {gender:разблокировал|разблокировала} экран, {gender:авторизовался|авторизовалась} в базе данных и {gender:открыл|открыла} карточку объявления в розыск.",
+        wanted_list_rp='/me {gender:открыл|открыла} {device} и {gender:просмотрел|просмотрела} список разыскиваемых.',
         fine_passport_rp="/me {gender:сверил|сверила} паспортные данные {ic_name} и {gender:заполнил|заполнила} бланк постановления о штрафе.",
         fine_appearance_rp="/me {gender:уточнил|уточнила} установочные данные нарушителя и {gender:оформил|оформила} бланк постановления о штрафе.",
         mark_ic_rp='/me {gender:ввёл|ввела} известный номер {phone_number} в бортовой терминал и {gender:отправил|отправила} запрос.\n/do На экране терминала отображается запрос на определение местоположения.',
         mark_ooc_rp='/me открыв служебный терминал, {gender:отправил|отправила} запрос на определение местоположения.\n/do Запрос передан; на экране терминала отображается ожидание ответа.'}
     out.clear_enabled=true;out.clear_command='';out.clear_verified=false;out.clear_source=''
-    out.clear_chain_rp='/me {gender:открыл|открыла} служебный терминал и {gender:снял|сняла} временную техническую отметку после завершения пеленгации.\n/do В запросе указано снятие только временных OOC-звёзд; результат необходимо проверить по базе.'
+    out.clear_chain_rp='/me {gender:открыл|открыла} служебный планшет {department} и {gender:закрыл|закрыла} временную служебную отметку в базе после завершения пеленгации.\n/do Временная запись пеленгации снята с учёта в базе данных {department}.'
     for _,kind in ipairs({'wanted','fine','mark','clear'})do
         out[kind..'_wheel']=true;out[kind..'_quick']=true;out[kind..'_label']=M.names[kind]
         out[kind..'_shortcut']={key=0,ctrl=false,alt=false,shift=false}

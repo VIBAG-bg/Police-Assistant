@@ -9,7 +9,8 @@ for _=1,3 do s.chat=true;s.step();s.chat=false;s.step()end
 eq(s.evidence.message,nil);eq(s.vehicleController.message,nil);eq(s.caseForms.message,nil)
 if s.frames[1].condition()then s.commands.pa26();s.step()end
 s.caseForms.message='Old scene';s.workspace.studio.statusInfo={key='procedures',message='Old scene'}
-s.commands.su('37');s.step();s.step();local f=s.workspace.studio.caseForm
+s.commands.su('37');s.step();s.step();click(s,'Помощник розыска PA##wanted-route-pa');s.step()
+local f=s.workspace.studio.caseForm
 check(f);eq(f.reason_group,'all');eq(s.caseForms.message,nil);check(not s.workspace.studio.statusInfo)
 f.stage='basis';s.render();eq(s.workspace.studio.wantedMatchedCount,31)
 f.reason_group='08';s.render();eq(s.workspace.studio.wantedMatchedCount,2)

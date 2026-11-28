@@ -1,22 +1,22 @@
 {
   "format": "police-assistant.author-presets",
   "schema": 1,
-  "version": "0.47.3",
-  "minimum_pa": "0.47.3",
+  "version": "0.47.4",
+  "minimum_pa": "0.47.4",
   "files": {
     "pa-binds.json": {
-      "sha256": "4b468c35e0483d41ce287b3a1ae99c24b725964a23d6f79011a947fdcb177d0e",
-      "size": 118873
+      "sha256": "67f4f8d575e45e937319924ae632837d631edee18bbaa1936551d6ec076a51ac",
+      "size": 119186
     },
     "pa-settings.json": {
-      "sha256": "08eb6cc488030309b6eb9b552c9464105c25c756c1e516526683f3615cf5d72a",
-      "size": 120836
+      "sha256": "1bd70d35ec85819bbc7f8d1a20c17a34a436d167fea8392a9d8b9288435da254",
+      "size": 122927
     },
     "baseline.json": {
       "sha256": "070b440081266945321bede19da9d931a1f7f27d3ef4cffa20597a59119069e3",
       "size": 75967
     }
   },
-  "settings_revision": "0.47.3",
-  "binds_revision": "0.47.3"
+  "settings_revision": "0.47.4",
+  "binds_revision": "0.47.4"
 }

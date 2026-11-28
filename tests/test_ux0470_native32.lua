@@ -266,8 +266,9 @@ end
 icons.draw=function(imgui,name,x,y,size,...)
  local result=drawIcon(imgui,name,x,y,size,...)
  if result then
-  local i
-  for n,cat in ipairs(catalog.categories)do if icons.wheel[cat.id]==name then i=n;break end end
+  local i=assert(wheel.rootAt(layout,x+size/2-layout.cx,y+size/2-layout.cy))
+  local category=catalog.categories[i].id
+  check(name==(catalog.scope=='car'and category=='frisk'and'handcuffs'or icons.wheel[category]),'Glyph does not match category')
   sector({x=x,y=y,w=size},assert(i));painted=painted+1
  end
  return result
@@ -286,6 +287,32 @@ for _,display in ipairs(resolutions)do
   else check(painted==0,'Wheel icon mode or minimum scale')end
   if display[1]>=1920 and enabled then check(painted==8,'All standard wedges at full size should have icons')end
   wheelCases[#wheelCases+1]={width=display[1],height=display[2],enabled=enabled,icons=painted}
+ end
+end
+local function readPreset(name)
+ local file=assert(io.open(root..'/presets/pa-'..name..'.json','rb'))
+ local raw=file:read('*a');file:close();return json.decode(raw)
+end
+local carLib=model.copy(lib)
+carLib.bindings={};carLib.next_id=1;carLib.wheel={0,0,0,0,0,0};carLib.settings.wheel_car_classic={0,0,0,0,0,0}
+local author=require 'pa26_author_presets'
+local defaults=require('pa26_core').defaults()
+carLib=assert(author.prepare('binds',readPreset('binds'),carLib,defaults)).library
+carLib=assert(author.prepare('settings',readPreset('settings'),carLib,defaults)).library
+catalog=assert(wheel.build(carLib,1,true,{inVehicle=true,health=10,copilot={phase='10-55'}}))
+check(#catalog.categories==7 and catalog.categories[3].name=='Саспект')
+local suspects=catalog.byCategory.frisk
+for i,id in ipairs({23,24,28,25,26,27,31,30,45,56})do check(suspects.items[i].id==id)end
+check(#suspects.items==10)
+for _,display in ipairs({{1366,768},{1920,1080},{2560,1440}})do
+ for _,enabled in ipairs({true,false})do
+  icons.setEnabled(enabled);layout=assert(wheel.layout(display[1],display[2],7));painted=0
+  drawFrame(menu.new(),display,'Car wheel##0474',function()
+   wheel.draw(im,layout,catalog,{active=3,choice=wheel.entries(suspects)[1]},
+    {demo=true,key='X',theme='police',icons=enabled},fonts)
+  end)
+  check(enabled and painted>0 or not enabled and painted==0)
+  wheelCases[#wheelCases+1]={width=display[1],height=display[2],enabled=enabled,icons=painted,scope='car'}
  end
 end
 icons.draw=drawIcon;icons.clear();im.DestroyContext(ctx)

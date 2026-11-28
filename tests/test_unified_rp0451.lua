@@ -9,9 +9,21 @@ eq(#lib.bindings,83);eq(lib.next_id,89)
 local settings=read('presets/pa-settings.json');lib=assert(author.prepare('settings',settings,lib,cfg)).library
 local changed={
  [3]=oracle.expected.bindings['3'].script:gsub('бортовой терминал','бортовой компьютер'),
+ [17]=oracle.expected.bindings['17'].script:gsub('улыбнувшись и протянув паспорт и лицензии обратно',
+    '{gender:улыбнулся|улыбнулась} и {gender:вернул|вернула} паспорт и лицензии'),
+ [29]=[[/me {gender:достал|достала} служебный планшет {department}, {gender:открыл|открыла} базу фотороботов, {gender:сделал|сделала} снимок лица задержанного и {gender:запустил|запустила} поиск совпадений.
+@wait(1500)
+/do Какие установочные данные задержанного отобразились на экране планшета по результатам поиска?
+@wait(1000)
+/me внимательно {gender:изучил|изучила} карточку в базе и {gender:сверил|сверила} полученные сведения с внешностью задержанного.]],
+ [39]=oracle.expected.bindings['39'].script:gsub('серийный номер на рамке на служебный КПК',
+    'на служебный планшет {department} серийный номер на рамке'):gsub('экране КПК','экране планшета'),
  [44]=oracle.expected.bindings['44'].script:gsub('на планшете карточку','на бортовом компьютере {department} карточку'),
  [50]='/pt {select_id}',
  [53]='/me {gender:передал|передала} через бортовой компьютер {department} активную геолокацию преследования экипажам.\n@wait(800)\n/mark 10-57 VICTOR! Веду активную погоню, запрашиваю поддержку и перекрытие по GPS-маячку!',
+ [70]=oracle.expected.bindings['70'].script:gsub('через КПК','через служебный планшет {department}'):gsub('Сканер КПК','Сканер планшета'),
+ [86]=oracle.expected.bindings['86'].script:gsub('Офицер подтверждает каждый этап%.',
+    'Команды подаются строго по очереди, только после выполнения предыдущего требования.'),
 }
 local values={};for _,v in ipairs(m.variables)do values[v[1]]='Demo'end
 for k,v in pairs({my_id='42',my_nick='Demo_Officer',select_id='37',id='37',select_nick='Demo_Suspect',select_name='Demo Suspect',select_firstname='Demo',select_lastname='Suspect',badge_number='EPD-101'})do values[k]=v end

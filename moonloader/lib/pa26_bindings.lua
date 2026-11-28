@@ -305,6 +305,7 @@ function M.defaults(cfg)
     lib.settings.help=require('pa26_help').defaults()
     lib.settings.alert_wheel_defaults0472=true
     lib.settings.context_rp_defaults0473=true
+    lib.settings.service_rp_defaults0474=true
     lib.settings.manual_actions=manualActions.defaults();lib.settings.wheel_child_limit=0;lib.settings.wheel_system_groups={};lib.settings.wheel_order={};lib.settings.wheel_edit_enabled=true;lib.settings.shutdown_message='Police Assistant полностью отключён до перезахода в игру.'
     local female={introduce='остановившись рядом, указала на полицейский бейдж (жетон), закреплённый на груди.',
         documents='оглянувшись по сторонам, обратилась к собеседнику с просьбой предъявить паспорт.',
@@ -543,7 +544,7 @@ function M.validate(raw, cfg)
         end
     end
     for _, k in ipairs({'compact','ask_screenshot_path'}) do if type(raw.settings[k])~='boolean' then return nil,'Неверный флаг настроек.' end; out.settings[k]=raw.settings[k] end
-    local modes={categories=true,classic=true}; local profiles={compact=true,extended=true,full=true}
+    local modes={categories=true,classic=true}; local profiles={compact=true,extended=true,seven=true,full=true}
     local mode=raw.settings.wheel_mode or 'categories'; local profile=raw.settings.wheel_profile or 'compact'
     if not modes[mode] or not profiles[profile] then return nil,'Неверный режим или профиль радиального меню.' end
     out.settings.wheel_mode=mode; out.settings.wheel_profile=profile
@@ -589,6 +590,7 @@ function M.validate(raw, cfg)
     if raw.settings.applied_author_defaults_0460==true then out.settings.applied_author_defaults_0460=true end
     out.settings.alert_wheel_defaults0472=raw.settings.alert_wheel_defaults0472==true and true or nil
     out.settings.context_rp_defaults0473=raw.settings.context_rp_defaults0473==true and true or nil
+    out.settings.service_rp_defaults0474=raw.settings.service_rp_defaults0474==true and true or nil
     out.settings.manual_chat,alertError=manualChat.validate(raw.settings.manual_chat);if not out.settings.manual_chat then return nil,alertError end
     out.settings.wheel_names={}
     local names=raw.settings.wheel_names

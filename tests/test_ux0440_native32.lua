@@ -29,7 +29,7 @@ local screens={'patrol','patrol-settings','f4','f4-dispatch','f4-shell','f9-shel
 local frames,checks=0,0;local function check(ok,why)checks=checks+1;assert(ok,why)end
 local data={radioState={area='Doherty',city='Сан-Фиерро',map_square='J-6'},patrolSession={},copilot={phase='10-55',
  car={id=42,distance=12},driver={id=37,name='Known_Driver'},values={model='Sultan',vehicle_color='Чёрный',vehicle_plate='PA-42',occupants_text='Водитель и 1 пассажир',unit='1-A-12'},
- colleagues={nearbyOfficers={},nearbyCruisers=1},stopWarningStatus='Требования остановиться: 1',tireStatus='Огонь по колёсам требует проверки условий.'}}
+ colleagues={nearbyOfficers={},nearbyCruisers=1},stopWarnings=1,stopWarningLimit=5,stopWarningStatus='Требования остановиться: 1/5',tireStatus='Огонь по колёсам требует проверки условий.'}}
 local function write(path,bytes)local f=assert(_G.io.open(root..'/'..path,'wb'));f:write(bytes);f:close()end
 local capture=os.getenv('PA_CAPTURE_NATIVE')=='1'
 local function mesh(name,display)

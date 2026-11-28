@@ -1,6 +1,8 @@
 local m=require 'pa26_bindings';local core=require 'pa26_core';local author=require 'pa26_author_presets';local wheel=require 'pa26_wheel'
 local function read(p)local f=assert(io.open(p,'rb'));local s=f:read('*a');f:close();return TEST_JSON_DECODE(s)end
 local o=read('docs/qa/0.45.1/AUTHOR_ORACLE.json').expected;local cfg=core.defaults();local lib=m.defaults(cfg)
+o.car.frisk={23,24,28,25,26,27,31,30,45,56}
+table.insert(o.car_order.root,3,'frisk')
 local movedFoot={['assist-megaphone']='detention',['copilot-finish']='service'}
 lib.bindings={};lib.next_id=1;lib.wheel={0,0,0,0,0,0};lib.settings.wheel_car_classic={0,0,0,0,0,0}
 lib=assert(author.prepare('binds',read('presets/pa-binds.json'),lib,cfg)).library
@@ -23,7 +25,7 @@ lib.alerts.on_duty=true;lib.alerts.enabled=true;lib.vehicle.enabled=true;lib.veh
 lib.procedures.wanted_wheel=true;lib.procedures.wanted_enabled=true;lib.procedures.wanted_assistant_enabled=true
 for _,car in ipairs({false,true})do
  local state={inVehicle=car,onDuty=true,copilot={car={id=1},phase='10-55'}}
- local catalog=wheel.build(lib,1,true,state);eq(#catalog.categories,car and 6 or 8)
+ local catalog=wheel.build(lib,1,true,state);eq(#catalog.categories,car and 7 or 8)
  eq(catalog.bySystem['pa-gps-clear'],nil)
  local expected=car and o.car or o.foot;local root=car and o.car_order.root or o.foot_order.root
  for i,g in ipairs(root)do eq(catalog.categories[i].id,g)
@@ -34,12 +36,14 @@ for _,car in ipairs({false,true})do
   local activeExpected={}
   for _,id in ipairs(expected[g])do
    if id~='pa-gps-clear' and id~='procedure-wanted_list' and (car or not movedFoot[id])and
-       not(car and g=='custom'and id==53)then activeExpected[#activeExpected+1]=id end
+       not(car and (g=='custom'and id==53 or g=='service'and id==56))then activeExpected[#activeExpected+1]=id end
   end
   for n,id in ipairs(activeExpected)do eq(actual[n],id,(car and'car'or'foot')..' '..g..' '..n..': '..tostring(actual[n]))end
  end
  if car then
-  for _,id in ipairs({20,25,26,27,45})do eq(catalog.byId[id],nil)end
+  eq(catalog.byId[20],nil)
+  eq(catalog.byCategory.frisk.name,'Саспект');eq(#catalog.byCategory.frisk.items,10)
+  eq(catalog.bySystem.shots.category,'custom');eq(catalog.bySystem.code0.category,'custom')
   check(wheel.available(catalog,{kind='binding',id=53,category='detention'},false,{id=37,ped=3,name='Target'}))
   check(not wheel.available(catalog,{kind='binding',id=53,category='custom'},false,{id=37,ped=3,name='Target'}))
  else
@@ -56,7 +60,7 @@ for _,car in ipairs({false,true})do
     copilot=phase~='none'and{car={id=1},phase=phase,pinned='fast_wanted'}or nil,
     patrolSession=active and{active={status='active'}}or nil}
    local catalog=wheel.build(lib,1,true,state)
-   eq(#catalog.categories,car and 6 or 8)
+   eq(#catalog.categories,car and 7 or 8)
    for _,cat in ipairs(catalog.categories)do
     eq(cat.child_limit,car and 15 or 16)
     check(#cat.items<=cat.child_limit,cat.id..' '..phase..' '..tostring(#cat.items))

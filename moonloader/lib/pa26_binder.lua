@@ -185,6 +185,10 @@ function M.compile(binding,ctx,args,codec,random,capabilities)
         steps={},lines={},wire={},requirements=requirements,has_command=false,session=ctx.session,createdAt=ctx.now,demo=ctx.demo}
     local duration=0
     local optionalDepartment=b.rp_context and b.rp_context.stance=='foot_car'
+    if not optionalDepartment and (b.author_ref=='A29'or b.author_ref=='A39'or b.author_ref=='A70')then
+        local stock=require('pa26_author_rp').bindings[tostring(tonumber(b.author_ref:sub(2)))]
+        optionalDepartment=stock and stock.script==b.script
+    end
     local decisions=require('pa26_rp_context').checks(b,ctx);local messageIndex=0
     for i,step in ipairs(parsed) do
         local prepared=model.copy(step)

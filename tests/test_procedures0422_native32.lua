@@ -19,6 +19,7 @@ local view={caseForms={reminders={}},copilot={values={model='Sultan',vehicle_col
 local cb={sanctions=function()return catalog end,caseValid=function()return true end,caseTemplatePreview=function(t)return t end,
  casePreview=function(f)return{ready=true,lines={'/me оформил постановление.','/ticket 37 500 Проверенное основание'}}end,
  save=function()return true end,groundValid=function()return true end,groundPreview=function()return{lines={'/s Причина остановки: запрещающий сигнал.','/s Предъявите документы.'}}end,
+ groundSpeech=function()return'Причина остановки: запрещающий сигнал.'end,
  copilotPreview=function(k,cfg)return cfg.templates[k]end,trackingRules=function()return{'6.13. Снять технические звёзды сразу после пеленгации.'}end}
 local checks,frames=0,0;local page=''
 local function check(v,why)checks=checks+1;assert(v,why)end
@@ -53,7 +54,8 @@ for _,resolution in ipairs({{640,480},{800,600},{1024,768},{1152,864},{1366,768}
     amount='500',basis='Проверенное основание',phone_number='555123',phone_source='Данные КПК',phone_known='yes',phone_active='yes',prior_ic_stars='no',reason_id='08.01',life_ack=true,ooc_ack=true}
    if key=='fine'then require('pa26_sanctions').select(f,catalog.byId['AK:41'],1)end
    s.caseForm=f;s[key..'Page']=(spec[2]=='catalog'or spec[2]=='settings'or spec[2]=='rules')and spec[2]or'form'
-   s.groundForm={request={kind='stop',groundTarget={id=37,name='Longest_Driver_Name'},groundCar={id=7}},cfg=model.copy(s.lib.vehicle.copilot)}
+   s.groundForm={request={kind='stop',token='native-stop',groundTarget={id=37,name='Longest_Driver_Name'},groundCar={id=7}},
+    cfg=model.copy(s.lib.vehicle.copilot),speechDrafts={}}
    s.groundForm.cfg.stop_ground='signal';s.groundForm.cfg.stop_branch='first'
    im.NewFrame();im.PushFont(fonts[font]);im.SetNextWindowPos(im.ImVec2(12,12),im.Cond.Always);im.SetNextWindowSize(im.ImVec2(bounds.width,bounds.height),im.Cond.Always)
    im.Begin('PA 0.42.2 QA',nil,im.WindowFlags.NoSavedSettings)

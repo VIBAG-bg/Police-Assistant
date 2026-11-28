@@ -1739,9 +1739,9 @@ function Studio:drawOptions(ui,data,callbacks,part)
     d.shutdown_message=self:field('Локальное сообщение после отключения PA##shutdown-message','settings:shutdown-message',d.shutdown_message or'',2049,true,70)
     ui.text('Предпросмотр: '..(d.shutdown_message or'')..' · Это локальное сообщение, серверу не отправляется. Пустое поле отключает сообщение.')
     if wd.wheel_mode=='categories'then
-        wd.wheel_profile=self:choice('Количество категорий##wheel-profile',wd.wheel_profile,{{'compact','4 крупные категории','4'},{'extended','6 категорий','6'},{'full','8 категорий','8'}},ui)
+        wd.wheel_profile=self:choice('Количество категорий##wheel-profile',wd.wheel_profile,{{'compact','4 крупные категории','4'},{'extended','6 категорий','6'},{'seven','7 категорий','7'},{'full','8 категорий','8'}},ui)
         self:settingsHeading(ui,'Названия категорий колеса',
-            [[Ниже показаны категории для выбранного числа секций. При переключении между 4, 6 и 8 секциями скрытые названия сохраняются. Бинды остаются в своих категориях.
+            [[Ниже показаны категории для выбранного числа секций. При смене числа секций скрытые названия и назначения биндов сохраняются.
 
 Можно менять только названия. Привязка биндов к категориям останется прежней. Пустое поле вернёт стандартное название.]],'wheel-names')
         wd.wheel_names=wd.wheel_names or{}
@@ -1814,6 +1814,7 @@ function Studio:drawFilters(ui,data,callbacks)
 end
 function Studio:hasModal()
     if self.helpGuide then return true end
+    if self.wantedRouteChoice then return true end
     return self:hasWarning()or self.bindingVariant~=nil or self.executionConfirm~=nil or self.copilotVariant~=nil or self.shutdownConfirm==true or self.authorPresetConfirm~=nil or self.manualAction~=nil or self.wantedAppearance~=nil or self.rpPresetConfirm~=nil or self.assistConfirm~=nil or self.vehicleConfirm~=nil or self.operationConfirm~=nil or self.caseConfirm~=nil or self.patrolEventConfirm~=nil or self.patrolConfirm~=nil or self.remove~=nil or self.reset~=nil or self.importPreview~=nil or self.confirmPlan~=nil or self.confirmResult~=nil or
         self.pendingSelection~=nil or self.pendingNavigation~=nil or self.keyCapture~=nil or self.customRemove~=nil
 end
@@ -1823,7 +1824,7 @@ function Studio:cancelModal()
     if self.caseConfirm and self.caseConfirm.phase=='command'then self.cancelledCaseToken=self.caseConfirm.token end
     self.feedback:clear()
     if self.wantedAppearance then self.wantedAppearance.form.stage='identity' end
-    self.wantedAppearance=nil;self.shutdownConfirm=nil
+    self.wantedAppearance=nil;self.wantedRouteChoice=nil;self.shutdownConfirm=nil
     self.manualAction=nil
     self.authorPresetConfirm=nil
     self.rpPresetConfirm=nil
@@ -1914,6 +1915,13 @@ function Studio:modalIntent(data)
         local lines={warning.message}
         if warning.skipped then lines[#lines+1]='Несколько повторных предупреждений объединены. Проверьте журнал PA при необходимости.'end
         return{kind='warning',token=warning.token,title=warning.kind=='info'and 'Уведомление'or 'Предупреждение',lines=lines}
+    end
+    if self.wantedRouteChoice then
+        local p=self.wantedRouteChoice
+        local lines={'Команда: '..p.raw}
+        if p.name then lines[#lines+1]='Игрок: '..p.name..' [ID '..p.id..']'end
+        lines[#lines+1]='Помощник PA подготовит отыгровку и проверит данные. Обычное окно игры сразу получит вашу команду.'
+        return{kind='wanted_route',token=p,title='Как оформить розыск (/su)?',lines=lines}
     end
     if self.helpGuide then
         return {kind='help',token='pa26-instructions',
@@ -2092,6 +2100,7 @@ function Studio:modalIntent(data)
 end
 function Studio:acceptModal(data,callbacks)
     if self:hasWarning()then return nil,'Сначала закройте предупреждение кнопкой «ОК».'end
+    if self.wantedRouteChoice then return callbacks.wantedRoute(self.wantedRouteChoice,'pa')end
     if self.executionConfirm then return callbacks.confirmExecution(self.executionConfirm.token,true)end
     if self.authorPresetConfirm then return callbacks.authorPresetAccept()end
     if self.shutdownConfirm then return callbacks.requestShutdown()end
@@ -2233,6 +2242,10 @@ function Studio:drawModal(ui,data,callbacks)
         spec.icon='book-open'
         spec.buttons={'Начать работу','Больше не показывать автоматически','Закрыть'}
     end
+    if intent and intent.kind=='wanted_route'then
+        spec.columns=1
+        spec.buttons={'Помощник розыска PA','Обычное окно игры (/su)','Отмена'}
+    end
     if confirmationBinding then spec.checkboxLabel='Больше не показывать предупреждение для этого действия.'end
     if self.modalError then spec.lines[#spec.lines+1]='Не выполнено: '..self.modalError end
     local layout=menuModule.confirmationLayout(im,spec)
@@ -2294,6 +2307,13 @@ function Studio:drawModal(ui,data,callbacks)
                 local dismiss=neutral(spec.buttons[3]..'##pa26-help-close',width)
                 if disable then require('pa26_help').dismiss(self,true)end
                 if start or disable or dismiss then close()end
+            elseif intent.kind=='wanted_route'then
+                local width=math.max(1,im.GetContentRegionAvail().x)
+                local pa=self:button(spec.buttons[1]..'##wanted-route-pa',ui,width,'primary')
+                local game=self:button(spec.buttons[2]..'##wanted-route-game',ui,width,'secondary')
+                local cancel=self:button(spec.buttons[3]..'##wanted-route-cancel',ui,width,'danger')
+                if cancel then close()
+                elseif pa or game then execute(function()return callbacks.wantedRoute(self.wantedRouteChoice,pa and'pa'or'game')end)end
             elseif intent.kind=='copilot_variant'then
                 local width=math.max(1,(im.GetContentRegionAvail().x-10)/2)
                 local car=neutral('Закрытый автомобиль##cp-variant-car',width);im.SameLine(0,10)

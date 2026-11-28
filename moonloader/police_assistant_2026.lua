@@ -1,6 +1,6 @@
 script_name('Police Assistant 2026')
 script_author('VIBAG ( Victor Auditore )')
-script_version('0.47.3')
+script_version('0.47.4')
 script_description('Editable bind library, quick palette, notes and confirmed local journal')
 if type(script_properties) == 'function' then script_properties('work-in-pause') end
 
@@ -67,7 +67,7 @@ local bit = dependency('bit')
 local ffi = dependency('ffi')
 local encoding = dependency('encoding')
 local imgui = dependency('mimgui')
-if #missing > 0 or not core or core.VERSION ~= '0.47.3' then
+if #missing > 0 or not core or core.VERSION ~= '0.47.4' then
     function main()
         local reason=#missing>0 and ('Ошибка запуска: отсутствуют библиотеки ('..table.concat(missing, ', ')..'). Проверьте mimgui и encoding в moonloader/lib.')or 'Ошибка запуска: файлы PA относятся к разным версиям. Повторите установку полного пакета.'
         require('pa26_startup').block(getWorkingDirectory(),reason)
@@ -859,6 +859,7 @@ identity=identityModule.new({settings=function()return workspace.library.identit
         for _,target in ipairs(nearbyVisible(distance))do if target.name==name then return target end end
     end})
 caseForms=caseFormsModule.new({gender=function()return workspace.library.profile.gender end,settings=function()return workspace.library.procedures end,codec=codec,equal=patrolSession.env.equal,
+    profile=function()return workspace.library.profile end,
     notice=function(text)if studio then studio:notify(text,'procedures',false)end end,
     reminders=function()return workspace.library.wanted_reminders end,wall=function()return os.time()end,
     saveReminders=function(rows)local copy=bindingModel.copy(workspace.library);copy.wanted_reminders=rows;return workspace:save(copy)end,
@@ -1147,6 +1148,7 @@ local function studioData()
         localNickname=hud.data.nickname,rpSettings=workspace.library.rp_text,evidence=sceneServices.evidence:view(),vehicle=sceneServices.vehicle:view(),copilot=sceneServices.copilot:view(),detentionTimers=sceneServices.detentionTimers:view(),operations=workspace.operations:view(),radioState=alerts.state,patrol=patrol:view(),patrolSession=patrolSession:view(patrol:view()),patrolEvents=patrolEvents:view(),identity=identity:view(),caseForms=caseForms:view(),taser=taser:view(),codec=codec,autoReport=radioGuard:view()}
 end
 local function cancelManualActions(reason)
+    if sceneServices.wantedInput and sceneServices.wantedInput.route then sceneServices.wantedInput=nil end
     if sceneServices.custody and(sceneServices.custody.intent or sceneServices.custody.queued)then sceneServices.custody:reset(reason)end
     if sceneServices.manualActions then sceneServices.manualActions:cancel()end
     sceneServices.evidence:cancel(reason)
@@ -1370,6 +1372,13 @@ studioCallbacks={
         return studio:requestNavigation(function()openWorkspace('knowledge');knowledgeUi:select(key)end,'открыть карточку причины розыска')
     end,
     caseTemplatePreview=function(template,form)return caseForms:templatePreview(template,form)end,
+    wantedRoute=function(p,route)
+        if studio.wantedRouteChoice~=p or sceneServices.wantedInput or (route~='pa'and route~='game')then
+            return nil,'Выбор устарел. Повторите /su.'
+        end
+        p.route=route;sceneServices.wantedInput=p
+        return true
+    end,
     caseDraft=function(form)
         if studio.dirty then return nil,'Сначала сохраните или отмените текущий черновик бинда.'end
         if #workspace.library.bindings>=128 then return nil,'Достигнут предел 128 биндов.'end
@@ -2488,7 +2497,7 @@ end,function()
         local view=sceneServices.mapAdapter:safeView(state,io.DisplaySize.x,io.DisplaySize.y,projection)
         local bulletin=sceneServices.bulletins:view(studioClock,settings)
         if view then
-            if settings.enabled and(view.kind=='map'and settings.pause_map or view.kind=='radar'and settings.radar)then sceneServices.mapGrid.draw(imgui,menuSmallFont or hudFont,settings,view,sceneServices.mapGrid.cell(settings,state.x,state.y,state.interior),bulletin and bulletin.targetCell,bulletin and bulletin.targetLabel)end
+            if settings.enabled and(view.kind=='map'and settings.pause_map or view.kind=='radar'and settings.radar)then sceneServices.mapGrid.draw(imgui,menuSmallFont or hudFont,settings,view,sceneServices.mapGrid.cell(settings,state.x,state.y,state.interior),bulletin and bulletin.targetCell,bulletin and bulletin.targetLabel,menuHeadingFont or hudHeadingFont)end
             if markerOn and not sceneServices.field.renderFailed and(view.kind=='map'and markerSettings.pause_map or view.kind=='radar'and markerSettings.radar)then
                 local ok=pcall(sceneServices.field.drawMarker,imgui,view,sceneServices.field.coordinates.mark,markerSettings.opacity)
                 if not ok then sceneServices.field.renderFailed=true;pushLog('OOC-метка: ошибка отрисовки.')end
@@ -2896,18 +2905,20 @@ local requiredApis = {
 -- the render callbacks; this function uses only their copied boolean state.
 -- Unexpected host errors are reported by MoonLoader and termination cleans up.
 local previousSession
-sceneServices.queueWantedInput=function(head,args)
+sceneServices.queueWantedInput=function(head,args,raw,ground)
     args=tostring(args or '')
-    if #args>256 or args:find('[%z\1-\31]')then report('Неверные параметры команды розыска.');return end
-    local raw='/'..head..(args~=''and(' '..args)or '')
+    raw=type(raw)=='string'and raw or '/'..head..(args~=''and(' '..args)or '')
+    if #args>256 or #raw>264 or raw:find('%c')or not core.validUtf8(raw)then report('Неверные параметры команды розыска.');return end
+    if sceneServices.wantedInput or studio.wantedRouteChoice then return end
     local settings=workspace.library.procedures
-    local p={head=head,raw=raw,at=optionalRead('getGameTimer'),epoch=sceneServices.chatEpoch,session=connectionKey(),demo=runtime.demo}
-    if not settings.wanted_intercept or not caseFormsModule.enabled(settings,'wanted')then
+    local p={head=head,raw=raw,at=optionalRead('getGameTimer'),epoch=sceneServices.chatEpoch,session=connectionKey(),demo=runtime.demo,ground=ground}
+    if ground and not caseFormsModule.enabled(settings,'wanted')then report('Включите помощник розыска в настройках.');return end
+    if not ground and (not settings.wanted_intercept or not caseFormsModule.enabled(settings,'wanted'))then
         p.passThrough=true;sceneServices.wantedInput=p;return
     end
     if head=='wanted'then
         if args:match('%S')then report('/wanted открывает общий список без ID. Для выдачи используйте /su ID.');return end
-    else
+    elseif args:match('%S')then
         local id,rest=args:match('^%s*(%d+)%s*(.-)%s*$');id=tonumber(id)
         if not core.validId(id)then report('Использование: /su ID [номер раздела номер подпункта].');return end
         if rest~=''then
@@ -2921,24 +2932,40 @@ sceneServices.queueWantedInput=function(head,args)
         p.id=id;p.name=optionalRead('sampGetPlayerNickname',id);p.generation=sceneServices.nearby.generations[id]or 0
         if optionalRead('sampIsPlayerConnected',id)~=true or type(p.name)~='string'then report('Игрок с этим ID не подключён.');return end
     end
+    p.choose=head=='su' and not ground
     sceneServices.wantedInput=p
 end
+function sceneServices.wantedFresh(p,state,now,timeout)
+    local age=core.elapsed(now,p.at)
+    return age and age<=timeout and p.session and p.session==state.session and p.epoch==sceneServices.chatEpoch
+        and p.demo==state.demo and state.alive and state.focused and not state.paused
+end
 sceneServices.processWantedInput=function(state,now)
-    local p=sceneServices.wantedInput;if not p then return end
-    local function fresh()
-        local age=core.elapsed(now,p.at)
-        return age and age<=5000 and p.session==state.session and p.epoch==sceneServices.chatEpoch and p.demo==state.demo
+    local choice=studio.wantedRouteChoice
+    if choice and not sceneServices.wantedFresh(choice,state,now,60000)then
+        studio:cancelModal()
+        if state.focused and state.alive and not state.paused then studio:notify('Выбор устарел. Повторите /su.','procedures',false)end
     end
-    if not fresh()or not state.alive or not state.focused or state.paused then sceneServices.wantedInput=nil;return end
+    local p=sceneServices.wantedInput;if not p then return end
+    local timeout=p.route and 60000 or 5000
+    if not sceneServices.wantedFresh(p,state,now,timeout)then sceneServices.wantedInput=nil;return end
     if state.blocked or state.typing or state.modal or state.busy then return end
     sceneServices.wantedInput=nil
-    if p.passThrough then
-        local ok,wire=pcall(codec.encode,p.raw)
-        if not ok or not env.send(wire)then report('Команда не отправлена. Повторите её вручную в доступной игровой сцене.')end;return
+    if p.choose and not p.route then
+        studio.wantedRouteChoice=p;imgui.DisableInput=false;uiInputReset=true
+        return
+    end
+    if p.passThrough or p.route=='game'then
+        if p.id and (optionalRead('sampIsPlayerConnected',p.id)~=true or optionalRead('sampGetPlayerNickname',p.id)~=p.name
+            or (sceneServices.nearby.generations[p.id]or 0)~=p.generation)then
+            studio:notify('ID сменил владельца или игрок отключился. Повторите /su.','procedures',false);return
+        end
+        local wire,why=core.encodeWire(p.raw,codec)
+        if not wire or not env.send(wire)then report(why or 'Команда не отправлена. Повторите её вручную в доступной игровой сцене.')end;return
     end
     studio:requestNavigation(function()return sceneServices.afterUi(function()
-        local age=core.elapsed(optionalRead('getGameTimer'),p.at)
-        if not age or age>5000 or connectionKey()~=p.session or sceneServices.chatEpoch~=p.epoch or runtime.demo~=p.demo then
+        local live=context();live.demo=runtime.demo
+        if not sceneServices.wantedFresh(p,live,optionalRead('getGameTimer'),timeout)or live.inputBlocked then
             studio:notify('Команда устарела. Повторите её вручную.','procedures',false);return
         end
         if p.pursuitLife then
@@ -2956,15 +2983,15 @@ sceneServices.processWantedInput=function(state,now)
         end
         local kind=p.head=='wanted'and'wanted_list'or'wanted'
         local f,why=caseForms:begin(kind,p.target)
-        if not f then studio:notify(why,'procedures',false);return end
-        if p.reason then f.reason_id=p.reason end
+        if not f and not (p.choose and not p.id)then studio:notify(why,'procedures',false);return end
+        if f and p.reason then f.reason_id=p.reason end
         if p.ground then
             local h=p.ground
             if not sceneServices.copilot:groundContextValid(h.context,true)then studio:notify('Основание относится к изменившемуся случаю.','procedures',false);return end
             f.article=h.ground.article or'';f.basis=h.ground.basis or'';f.facts=f.basis;f.groundOrigin=bindingModel.copy(h.context)
             if h.ground.game then f.reason_id=h.ground.game end
         end
-        studio.caseForm=f;studio.caseStoredForms=studio.caseStoredForms or {};studio.caseStoredForms[f.kind]=f
+        studio.caseForm=f;studio.caseStoredForms=studio.caseStoredForms or {};studio.caseStoredForms[kind]=f
         caseForms.message=nil
         if studio.statusInfo and studio.statusInfo.key=='procedures'then studio.statusInfo=nil end
         studio.wantedIdentityPage=nil;studio.wantedBasisDetails=nil;studio.wantedPassportEditor=nil;studio.wantedSearch='';studio.cache['wanted:search']=nil
@@ -3056,8 +3083,7 @@ sceneServices.processGroundInput=function()
   local id=h.context.groundTarget.id
   if h.kind=='fine'then sceneServices.queueProcedureInput('ticket',tostring(id),h)
   else
-   sceneServices.queueWantedInput('su',tostring(id))
-   if sceneServices.wantedInput then sceneServices.wantedInput.ground=h end
+   sceneServices.queueWantedInput('su',tostring(id),nil,h)
   end
  end
 end
@@ -3227,6 +3253,9 @@ local function connectChatFilters()
                     local head,args;if decoded then head,args=line:match('^/([A-Za-z][A-Za-z0-9_]*)%s*(.-)%s*$')end
                     head=head and head:lower()
                     if head and customRegistered[head]and sceneServices.localCommands[head]then sceneServices.localCommands[head](args);return false end
+                    if head=='su' and workspace.library.procedures.wanted_intercept and caseFormsModule.enabled(workspace.library.procedures,'wanted')then
+                        sceneServices.queueWantedInput('su',args,line);return false
+                    end
                     if decoded and sceneServices.manualActions:offer(line)then return false end
                     local plan,why,text=sceneServices.checkNativeManual(actual,false)
                     if not plan then report(why);return false end
@@ -3926,8 +3955,8 @@ function main()
         {'pa26', toggleWindow},
         {'ticket',function(arguments)sceneServices.queueProcedureInput('ticket',arguments)end},
         {'setmark',function(arguments)sceneServices.queueProcedureInput('setmark',arguments)end},
-        {'su',function(arguments)sceneServices.queueWantedInput('su',arguments)end},
-        {'wanted',function(arguments)sceneServices.queueWantedInput('wanted',arguments)end},
+        {'su',function(arguments,raw)sceneServices.queueWantedInput('su',arguments,raw)end},
+        {'wanted',function(arguments,raw)sceneServices.queueWantedInput('wanted',arguments,raw)end},
         {'pa26repair',function()recoverUi(true)end},
         {'pa26demo', function() sceneServices.requestDemoMode=not runtime.demo end},
         {'pa26cancel', function() if alerts.pending then alerts:decide(false) end;closeForInput('Отменено командой /pa26cancel.'); workspace:clearTarget('manual') end},

@@ -84,7 +84,8 @@ for _,inVehicle in ipairs({true,false})do for _,action in ipairs({'dispatch_911'
  local cp,v,t=setup(false);t.state.inVehicle=inVehicle;t.tick();local p=t.propose(action)
  check(p.carFree and not p.target and not p.car);check(p.dispatchRp);eq(p.inVehicle,inVehicle)
  local text=table.concat(p.prepared.lines,'\n');check(p.prepared.lines[1]:match('^/me '));check(text:find('/do ',1,true));check(text:find('/r ',1,true));check(text:find(action=='dispatch_stolen'and'Doherty'or'Сан-Фиерро',1,true),text);check(text:find('J-6',1,true))
- if inVehicle then check(text:find('терминал',1,true));check(not text:find('КПК',1,true))else check(text:find('КПК',1,true));check(not text:find('бортов',1,true))end
+ if inVehicle then check(text:find('терминал',1,true),text);check(not text:find('планшет',1,true),text)
+ else check(text:find('планшет',1,true),text);check(not text:find('бортов',1,true),text)end
  check(not text:find('{',1,true));check(not text:find('принял ',1,true),text);check(not text:find('/su ',1,true));check(not text:find('/pt ',1,true));check(not text:find('/gps ',1,true))
  local radioAt=false
  for i,line in ipairs(p.prepared.lines)do

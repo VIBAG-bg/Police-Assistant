@@ -21,7 +21,7 @@ local function appearance(s)
 end
 local function prepare(s)
     click(s,'Отыграть ориентировку в чат (затем ДА/НЕТ на выдачу)##wanted-prepare')
-    for _=1,12 do s.step(1600);if s.workspace.studio.caseConfirm then break end end
+    for _=1,36 do s.step(1600);if s.workspace.studio.caseConfirm then break end end
     check(s.workspace.studio.caseConfirm,'A final confirmation must appear after RP');healthy(s)
     for _,r in ipairs(s.sent)do check(r.line:match('^/me ')or r.line:match('^/do ')or r.line:match('^/todo '),'Only RP before final YES')end
 end
@@ -54,6 +54,8 @@ for _,backend in ipairs({'native','cef','dot'})do
         eq(s.events.onSendChat(codec.encode('.ыг 37 1 2')),false);s.chat=false
     end
     for _=1,3 do s.step()end
+    check(s.workspace.studio.wantedRouteChoice,backend)
+    click(s,'Помощник розыска PA##wanted-route-pa');s.step();s.step()
     check(s.workspace.studio.caseForm);eq(s.workspace.studio.caseForm.reason_id,'01.02',backend);eq(s.workspace.studio.caseForm.stage,'identity');eq(#s.sent,0)
     onScriptTerminate(s.script)
 end

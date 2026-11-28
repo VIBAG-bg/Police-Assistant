@@ -220,6 +220,7 @@ click(s,'ДА##confirm-yes');run(s)
 eq(s.copilot.phase,'Преследование')
 local before=#s.sent
 hud('pursuit_wanted');run(s)
+eq(studio.wantedRouteChoice,nil,'The pursuit action goes straight to the PA form')
 check(studio.caseForm and studio.caseForm.kind=='wanted');eq(studio.caseForm.target.id,37)
 check(not studio.caseForm.reason_id or studio.caseForm.reason_id=='')
 eq(#s.sent,before,'Opening the standard reason form does not send anything')

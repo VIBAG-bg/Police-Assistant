@@ -14,6 +14,7 @@ im.new={char=setmetatable({},{__index=function(_,n)return ffi.typeof('char['..n.
     int=function(v)return ffi.new('int[1]',v)end,float=function(v)return ffi.new('float[1]',v)end,bool=function(v)return ffi.new('bool[1]',v)end}
 local ctx=im.CreateContext(nil);local guiIo=im.GetIO();guiIo.IniFilename=nil;guiIo.LogFilename=nil;guiIo.DeltaTime=1/60
 guiIo.Fonts:AddFontFromFileTTF('C:/Windows/Fonts/segoeui.ttf',16,nil,guiIo.Fonts:GetGlyphRangesCyrillic())
+local targetFont=guiIo.Fonts:AddFontFromFileTTF('C:/Windows/Fonts/segoeuib.ttf',18,nil,guiIo.Fonts:GetGlyphRangesCyrillic())
 local pixels,w,h=ffi.new('unsigned char*[1]'),ffi.new('int[1]'),ffi.new('int[1]');guiIo.Fonts:GetTexDataAsRGBA32(pixels,w,h,nil)
 local model=require 'pa26_bindings';local grid=require 'pa26_map_grid';local Studio=require 'pa26_studio';local adapter=require 'pa26_map_adapter'
 local hud=require('pa26_hud').new(require('pa26_core').widgetDefaults(),{})
@@ -64,7 +65,16 @@ for _,display in ipairs({{640,480},{1366,768},{1920,1080},{2560,1440}})do
             local view={kind='radar',a=.15,b=.08,c=.08,d=-.15,ox=100,oy=display[2]-90,
                 left=20,top=display[2]-160,right=180,bottom=display[2]-20,
                 ellipse={cx=100,cy=display[2]-90,rx=80,ry=70}}
-            local lines,labels=grid.draw(im,im.GetFont(),grid.defaults(),view,grid.cell(grid.defaults(),0,0,0))
+            local prefs=grid.defaults()
+            local target=grid.cell(prefs,250,0,0)
+            if frame%2==0 then
+                view={kind='map',a=.25,b=0,c=0,d=-.25,ox=display[1]-100,oy=230,
+                    left=0,top=0,right=display[1],bottom=display[2]}
+            end
+            local geometry=grid.geometry(prefs,view,nil,target,'УГОН: разыскиваемый автомобиль')
+            check(geometry.targetFill and #geometry.targetFill>=3,'No clipped stolen-sector fill')
+            for _,p in ipairs(geometry.targetFill)do check(grid.inside(view,p[1],p[2]),'Stolen-sector fill overruns the view')end
+            local lines,labels=grid.draw(im,im.GetFont(),prefs,view,grid.cell(prefs,0,0,0),target,'УГОН: разыскиваемый автомобиль',targetFont)
             check(lines>0 and labels>=0,'No native radar geometry produced')
             local rect=hud:layout(display[1],display[2]);check(rect and rect.x+rect.w<=display[1]and rect.y+rect.h<=display[2],'HUD with a square/crew exceeds the display')
             hud:draw(im,im.GetFont(),im.GetFont())

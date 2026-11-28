@@ -40,7 +40,7 @@ function M.validate(raw,foot,slots,ids,clean,array,systems)
  if type(separate)~='boolean'then return nil,'Отдельное колесо в машине: включено или выключено.'end
  out.wheel_car_separate=separate
  for _,field in ipairs(M.fields)do local v=raw[M.key('car',field)];out[M.key('car',field)]=copy(v==nil and foot[M.key('foot',field)]or v)end
- if not ({classic=true,categories=true})[out.wheel_car_mode]or not({compact=true,extended=true,full=true})[out.wheel_car_profile]then return nil,'Неверный режим автомобильного колеса.'end
+ if not ({classic=true,categories=true})[out.wheel_car_mode]or not({compact=true,extended=true,seven=true,full=true})[out.wheel_car_profile]then return nil,'Неверный режим автомобильного колеса.'end
  local limit=out.wheel_car_child_limit
  if not core.finite(limit)or limit%1~=0 or limit<0 or limit>16 then return nil,'Второе кольцо в машине: авто либо 1–16 действий.'end
  if type(out.wheel_car_names)~='table'or type(out.wheel_car_system_groups)~='table'then return nil,'Повреждены секции автомобильного колеса.'end

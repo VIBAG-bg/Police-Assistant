@@ -1,5 +1,5 @@
 {
-  "release": "0.47.3",
+  "release": "0.47.4",
   "files": [
     {
       "path": "config\\police_assistant_2026.ini",
@@ -19,7 +19,7 @@
     },
     {
       "path": "lib\\pa26_author_defaults0460.lua",
-      "sha256": "843cd301c8109b341b8cb0680e6a4c33e8d9ddf1077f2f5ac3617da356ec7d28"
+      "sha256": "ed02879fc76b2d2c69ef942a765a41d0b01211f061a35688d40dffbc78b9605b"
     },
     {
       "path": "lib\\pa26_author_upgrade0460.lua",
@@ -43,7 +43,7 @@
     },
     {
       "path": "lib\\pa26_author_rp.lua",
-      "sha256": "557945bc60f225875df367ace6f73142644de5ae7ae92b80c71836791c63ab5b"
+      "sha256": "d24f4af165eefa38b5572d3938029a8c07cf2add3e9cc04a46311b0b40a21296"
     },
     {
       "path": "lib\\pa26_author_store.lua",
@@ -51,15 +51,15 @@
     },
     {
       "path": "lib\\pa26_binder.lua",
-      "sha256": "f5c159c8225773dde8ead6d3ff55c10e0adfaaf1e047951e4661b41a778a3bbc"
+      "sha256": "433e2be7a88ddae686789caffb9194d0044745c3ebc6bee0fd004bb5e88df630"
     },
     {
       "path": "lib\\pa26_bindings.lua",
-      "sha256": "428cc0f63bb53024b6f367ea42e8042c5aae624ae26839af7c136c9ff233a02d"
+      "sha256": "ce2525269e1943ce20bb9d92d134da6824c9dda965f866458af2f821dac83168"
     },
     {
       "path": "lib\\pa26_case_forms.lua",
-      "sha256": "7a2b8dcf2f97217813d63b4477691bd3f59a696eee16c919a0063c424f367aa6"
+      "sha256": "99045209d3a2128c4316296e5342d04040e31d2cfe64389bdede5d27527c1a57"
     },
     {
       "path": "lib\\pa26_case_ui.lua",
@@ -127,7 +127,7 @@
     },
     {
       "path": "lib\\pa26_core.lua",
-      "sha256": "ccefbb9ffb7d149cbdd4fa1f4f9954fef545ae846f7b061377ba8faefb206497"
+      "sha256": "764fa4ccc05d02810c36c20b04dc467ab2f050edd4e378fc539aa4966517da0c"
     },
     {
       "path": "lib\\pa26_cruiser_assist.lua",
@@ -151,7 +151,7 @@
     },
     {
       "path": "lib\\pa26_dispatch.lua",
-      "sha256": "871ac1858bd1134c550a2740722b1e89cf56be87ad92bca5ad161dc50716bc30"
+      "sha256": "5616d0241bb26cc04d2d2401c2e02bcd53ae4260242fd120f6258331121cddc9"
     },
     {
       "path": "lib\\pa26_dispatch_followups.lua",
@@ -307,7 +307,7 @@
     },
     {
       "path": "lib\\pa26_manual_actions.lua",
-      "sha256": "4d5327aa4de787669fab8069dd5e84299eb0ceeeabef0b78a2ddda65ab71743b"
+      "sha256": "c49742b04baebf12ed17d867918068dd229cf54dc4a7ef5633f4fbd06613f8e3"
     },
     {
       "path": "lib\\pa26_manual_chat.lua",
@@ -319,7 +319,7 @@
     },
     {
       "path": "lib\\pa26_map_grid.lua",
-      "sha256": "2eb8b393c4459da070924263e028386038244e4df5d4ea05f35f281717eb9cf4"
+      "sha256": "076893d7e3bbef76f7d7116727d1d03e6d308f54249c9c1a91839748ae712751"
     },
     {
       "path": "lib\\pa26_map_ui.lua",
@@ -407,7 +407,7 @@
     },
     {
       "path": "lib\\pa26_procedure_settings.lua",
-      "sha256": "c57a23e8da871a3c9ef29319fda1e3d76d6298b56aea043e4889b51880823f0d"
+      "sha256": "a53c11b5091af6b9c6ef4c94993b2a8a150990dd1651b8831ad7b1f2ac314be6"
     },
     {
       "path": "lib\\pa26_procedure_window.lua",
@@ -439,7 +439,7 @@
     },
     {
       "path": "lib\\pa26_rp_presets.lua",
-      "sha256": "7583d4219d7794debbf54bba40c27f3bd50989827d4b9b59e742fd6cd4cb19e4"
+      "sha256": "5054eff74278eb00a671d894cd4c6583115cd3d356ba255196175e1d67330c22"
     },
     {
       "path": "lib\\pa26_rp_settings.lua",
@@ -491,7 +491,7 @@
     },
     {
       "path": "lib\\pa26_studio.lua",
-      "sha256": "5bc3523539f66d5b805dbe93cad685b768adad0ffc308ed6e7b895b9c8e34d2f"
+      "sha256": "c5e64c199420f3a48a5dd2186893a45fc4d9aac69d706e5bc9c92705badb77ed"
     },
     {
       "path": "lib\\pa26_target.lua",
@@ -535,7 +535,7 @@
     },
     {
       "path": "lib\\pa26_user_files.lua",
-      "sha256": "d4abd24b2b5295941e9a4167a54cc43b4b1c0e0d2e19f78f52312c7867496ec4"
+      "sha256": "881fe09ed91da99e6f9b467f0a270104f5add684124c849fa1c6bf042a4aa137"
     },
     {
       "path": "lib\\pa26_vehicle.lua",
@@ -559,7 +559,7 @@
     },
     {
       "path": "lib\\pa26_vehicle_ui.lua",
-      "sha256": "3fd56725da1959d3b4cacc3fd4ca8feb68c81da7772d3af8b85640286b5cbb8b"
+      "sha256": "e168b83b4a6b54785ed594e865aae83a80663153d6d70fe78e8da501081f8f18"
     },
     {
       "path": "lib\\pa26_vehicle_world.lua",
@@ -575,7 +575,7 @@
     },
     {
       "path": "lib\\pa26_wanted_ui.lua",
-      "sha256": "496a8ac36ca7e009ebd0e2bad327ba249bc01283128b5432aebe62bb7b07189f"
+      "sha256": "c7d24bb13d8679029f12334403892c06ecd69c73e66ef1dcc14d6e48e32659a3"
     },
     {
       "path": "lib\\pa26_wanted_window.lua",
@@ -591,7 +591,7 @@
     },
     {
       "path": "lib\\pa26_wheel.lua",
-      "sha256": "f9468233c9ff6055736fc1e3064a24114d612d1fe439b0f3218674d6c3abbb51"
+      "sha256": "ec63845465e4c3711fc9879e31478806877eb11bef5a3a3b187c2c4f25a07852"
     },
     {
       "path": "lib\\pa26_wheel_edit.lua",
@@ -603,7 +603,7 @@
     },
     {
       "path": "lib\\pa26_wheel_scope.lua",
-      "sha256": "f60673fc726fab88ea93c12ef330e1dcd2fefe95f63fba62bd561b4e925d9148"
+      "sha256": "e1d47aee8cbf424f9ddd7a545951a4a49171e514ae2f66f4e17288fb008b215b"
     },
     {
       "path": "lib\\pa26_window_layout.lua",
@@ -623,7 +623,7 @@
     },
     {
       "path": "police_assistant_2026.lua",
-      "sha256": "6c4a0eb5fd754b5a77f449c335d2da329b379b5bcca8210847c29aacfc10997b"
+      "sha256": "f1c168194e8789b52a9236d18186df3feb6206f0036343bdda1bc6635b430936"
     },
     {
       "path": "resource\\pa26\\banner-bmw-lamborghini.png",
@@ -713,15 +713,15 @@
   "preset_files": [
     {
       "path": "presets/manifest.json",
-      "sha256": "1991b84b0656187992c5c97e80aafbd3aa2ef12560acc958355c8dff784f8ecf"
+      "sha256": "ff3d526e8f27ba9d320b73998fc757dddeb9da090fc8351926bf9117a5774792"
     },
     {
       "path": "presets/pa-binds.json",
-      "sha256": "4b468c35e0483d41ce287b3a1ae99c24b725964a23d6f79011a947fdcb177d0e"
+      "sha256": "67f4f8d575e45e937319924ae632837d631edee18bbaa1936551d6ec076a51ac"
     },
     {
       "path": "presets/pa-settings.json",
-      "sha256": "08eb6cc488030309b6eb9b552c9464105c25c756c1e516526683f3615cf5d72a"
+      "sha256": "1bd70d35ec85819bbc7f8d1a20c17a34a436d167fea8392a9d8b9288435da254"
     },
     {
       "path": "presets/baseline.json",

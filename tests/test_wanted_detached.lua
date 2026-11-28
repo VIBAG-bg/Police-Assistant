@@ -5,6 +5,7 @@ local function setup(demo)
     s.streamed=false;s.aimed=false;s.onScreen=false;s.distance=5000;s.pool={1};s.step()
     if s.frames[1].condition()then s.commands.pa26();s.step()end
     s.commands.su('37');for _=1,3 do s.step()end
+    click(s,'Помощник розыска PA##wanted-route-pa');s.step();s.step()
     check(not s.frames[1].condition(),'The main PA window must stay closed')
     check(s.windows['Police Assistant · Розыск##pa26-wanted']);check(s.frames[4].condition())
     eq(#s.sent,0);return s,s.workspace.studio.caseForm

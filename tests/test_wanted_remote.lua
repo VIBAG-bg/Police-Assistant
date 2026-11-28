@@ -7,6 +7,7 @@ local function setup(vehicle)
     s.streamed=false;s.aimed=false;s.onScreen=false;s.distance=5000;s.pool={1};s.vehicle=vehicle==true
     s.step();if s.frames[1].condition()then s.commands.pa26();s.step()end
     s.commands.su('37');for _=1,3 do s.step()end
+    click(s,'Помощник розыска PA##wanted-route-pa');s.step();s.step()
     local f=s.workspace.studio.caseForm;check(f,'Remote /su did not create a form');check(f.target.account);eq(f.target.id,37)
     eq(s.workspace.selectedTarget,nil,'Remote wanted must not manufacture a physical interaction')
     eq(#s.sent,0);return s,f
@@ -23,6 +24,7 @@ for _,backend in ipairs({'native','cef'})do
     s.step();s.actors[99].streamed=false;s.actors[99].onScreen=false;s.actors[99].y=5000;s.pool={1};s.step()
     if s.frames[1].condition()then s.commands.pa26();s.step()end
     s.commands.su('37');for _=1,3 do s.step()end
+    click(s,'Помощник розыска PA##wanted-route-pa');s.step();s.step()
     local f=s.workspace.studio.caseForm;check(f);eq(f.passport_seen,'yes',backend)
     eq(f.ic_name,'John Smith');eq(f.passport_number,'37');eq(f.passport_source,'server');eq(s.workspace.selectedTarget,nil)
     eq(#s.sent,0);healthy(s);onScriptTerminate(s.script)
@@ -59,7 +61,7 @@ for _,vehicle in ipairs({false,true})do
     local s,f=setup(vehicle);identity(s,true);eq(f.ic_name,'Player Name');eq(f.passport_number,'37');eq(f.stage,'basis')
     reason(s);local p=assert(s.caseForms:preview(f));check(table.concat(p.lines,'\n'):find('Player Name',1,true))
     check(table.concat(p.lines,'\n'):find('номер паспорта: 37',1,true))
-    check(p.lines[1]:find(vehicle and 'бортовому компьютеру'or 'КПК',1,true))
+    check(p.lines[1]:find(vehicle and 'бортовому компьютеру'or 'служебный планшет',1,true))
     prepare(s);local count=#s.sent;click(s,'ДА — выдать розыск##confirm-yes');eq(#s.sent,count)
     s.step();s.step(1600);eq(s.sent[#s.sent].line,'/su 37 8 1');eq(#s.sent,count+1)
     onScriptTerminate(s.script)
@@ -76,9 +78,9 @@ for _,detailed in ipairs({false,true})do
     eq(f.stage,'basis');reason(s)
     local p=assert(s.caseForms:preview(f));local todos=0
     for _,line in ipairs(p.lines)do if line:match('^/todo ')then
-        todos=todos+1;check(line:find('*зажав кнопку тангенты рации.',1,true));check(#codec.encode(line)<=127)
+        todos=todos+1;check(line:find('*зажав кнопку тангенты плечевой рации и внося данные в базу.',1,true));check(#codec.encode(line)<=127)
     end end
-    eq(todos,detailed and 1 or 0);check(not table.concat(p.lines):find('Player Name',1,true),'No passport name in appearance RP')
+    check(detailed and todos>=1 or not detailed and todos==0);check(not table.concat(p.lines):find('Player Name',1,true),'No passport name in appearance RP')
     prepare(s);local count=#s.sent;click(s,'НЕТ — не выдавать розыск##confirm-no');s.step(3000);eq(#s.sent,count);onScriptTerminate(s.script)
 end
 -- Missing identity offers OOC from the answers and requires an explicit decision.

@@ -299,3 +299,79 @@ eq(state.data[base..'_settings.json'],oldSplit[base..'_settings.json'])
 state.failPath=nil
 lib=state.open():load();check(lib.settings.context_rp_defaults0473)
 eq(model.find(lib,50).script,'/pt {select_id}')
+
+-- The .47.4 migration uses .47.3 official values, including the separate car
+-- assignments, and commits with the same split-file transaction.
+local function publicPreset(kind)
+    local f=assert(io.open('presets/pa-'..kind..'.json','rb'))
+    local bytes=f:read('*a');f:close();return json.decode(bytes)
+end
+local official=assert(filesModule.combine({
+    binds=publicPreset('binds'),settings=publicPreset('settings').settings,notes=filesModule.partition(original).notes},cfg))
+local oldService=model.copy(official)
+oldService.profile.name=original.profile.name
+oldService.settings.service_rp_defaults0474=nil
+oldService.settings.manual_actions.rules.bodycamera=nil
+oldService.settings.wheel_names.wanted='Розыск и база КПК'
+for key,value in pairs(catalog.carWheel0474.previous)do oldService.settings[key]=model.copy(value)end
+for _,row in ipairs(oldService.bindings)do
+    local placement=catalog.carWheel0474.assignments[row.author_ref]
+    row.wheel_car_visible=placement[2];row.wheel_car_group=placement[3];row.wheel_car_extra_groups=model.copy(placement[4])
+    local old=catalog.previous0473[row.author_ref]
+    if old then
+        if old.script then row.script=old.script;row.rp_context=model.copy(old.rp_context)end
+        if old.name then row.name=old.name end
+    end
+end
+for key,values in pairs(catalog.procedureDefaults0474)do oldService.procedures[key]=values[1]end
+for key,values in pairs(catalog.dispatchDefaults0474)do oldService.vehicle.copilot.templates[key]=values[1]end
+local legacyService=splitFiles(oldService)
+state=fixture(legacyService);storage=state.open();lib,warnings=storage:load()
+eq(#warnings,0);check(lib.settings.service_rp_defaults0474)
+eq(lib.settings.wheel_names.wanted,'Розыск и планшет');eq(lib.settings.wheel_car_profile,'seven')
+eq(lib.settings.wheel_car_names.frisk,'Саспект')
+local equal=require('pa26_author_presets').equal
+check(equal(lib.settings.wheel_car_order.frisk,official.settings.wheel_car_order.frisk))
+for _,id in ipairs(catalog.carWheel0474.suspects)do
+    local b=model.find(lib,id);check(b.wheel_car_visible);eq(b.wheel_car_group,'frisk')
+    local prior=model.find(oldService,id);eq(b.wheel_visible,prior.wheel_visible);eq(b.wheel_group,prior.wheel_group)
+end
+for _,id in ipairs({17,29,36,39,70,86})do
+    local row,expected=model.find(lib,id),model.find(official,id)
+    eq(row.script,expected.script);eq(row.name,expected.name);check(equal(row.rp_context,expected.rp_context))
+end
+eq(lib.profile.name,original.profile.name)
+eq(state.data[base..'_notes.json'],legacyService[base..'_notes.json'])
+check(lib.settings.manual_actions.rules.bodycamera.enabled)
+lib.settings.manual_actions.rules.bodycamera.enabled=false
+lib.procedures.clear_chain_rp=oldService.procedures.clear_chain_rp
+check(storage:save(lib));state.writes={}
+lib=state.open():load();eq(#state.writes,0)
+check(not lib.settings.manual_actions.rules.bodycamera.enabled);eq(lib.procedures.clear_chain_rp,oldService.procedures.clear_chain_rp)
+
+for _,edit in ipairs({'name','assignment','custombind'})do
+    local customized=model.copy(oldService)
+    customized.procedures.wanted_foot_intro_rp='/me личная отыгровка.'
+    customized.vehicle.copilot.templates.dispatch_911_foot_rp='/me лично принял вызов.'
+    model.find(customized,29).script='/me личный фоторобот.'
+    if edit=='name'then customized.settings.wheel_car_names.citizen='Своё имя'
+    elseif edit=='assignment'then model.find(customized,25).wheel_car_group='wanted'
+    else
+        local b=model.newBinding(customized.next_id);customized.next_id=customized.next_id+1
+        b.wheel_car_visible=true;b.wheel_car_group='custom';customized.bindings[#customized.bindings+1]=b
+    end
+    state=fixture(splitFiles(customized));lib,warnings=state.open():load()
+    eq(#warnings,0);check(lib.settings.service_rp_defaults0474)
+    eq(lib.settings.wheel_car_profile,'extended')
+    check(equal(lib.settings.wheel_car_order,customized.settings.wheel_car_order))
+    check(equal(lib.settings.wheel_car_names,customized.settings.wheel_car_names))
+    eq(model.find(lib,25).wheel_car_group,model.find(customized,25).wheel_car_group)
+    eq(model.find(lib,29).script,'/me личный фоторобот.')
+    eq(lib.procedures.wanted_foot_intro_rp,customized.procedures.wanted_foot_intro_rp)
+    eq(lib.vehicle.copilot.templates.dispatch_911_foot_rp,customized.vehicle.copilot.templates.dispatch_911_foot_rp)
+end
+state=fixture(legacyService);state.failPath=base..'_settings.json.tmp'
+lib,warnings=state.open():load();check(#warnings>0);check(not lib.settings.service_rp_defaults0474)
+for _,kind in ipairs({'binds','settings','notes'})do
+    local file=base..'_'..kind..'.json';eq(state.data[file],legacyService[file])
+end

@@ -55,3 +55,57 @@ local spec={name='Квадрат',template='Квадрат {map_square}.',channe
 plan=assert(require('pa26_radio_guard').prepare(spec,{session='test',ped=1,demo=true,map_square='H-18'},codec,1000,1))
 eq(plan.lines[1],'/r Квадрат H-18.')
 check(not require('pa26_radio_guard').prepare(spec,{session='test',ped=1},codec,1000,1))
+
+-- A projected cell may cross every edge. Its fill has the expected winding
+-- and lies inside the projection even when the radar is rotated.
+local mark={west=-75,north=60,east=24,south=-15,label='H-18'}
+local map={kind='map',a=1,b=0,c=0,d=-1,ox=60,oy=55,left=0,top=0,right=120,bottom=100}
+local radar={kind='radar',a=.8,b=.6,c=.6,d=-.8,ox=75,oy=60,left=0,top=0,right=150,bottom=120,
+    ellipse={cx=75,cy=60,rx=75,ry=60}}
+for _,view in ipairs({map,radar})do
+    local result=grid.geometry(grid.defaults(),view,nil,mark,'УГОН: H-18')
+    local fill=assert(result.targetFill)
+    check(#fill>=3)
+    local area=0
+    for i,p in ipairs(fill)do
+        local q=fill[i%#fill+1]
+        area=area+p[1]*q[2]-q[1]*p[2]
+        check(grid.inside(view,p[1],p[2]),'Filled polygon escaped '..view.kind)
+    end
+    check(area>0,'Screen polygon must be clockwise')
+    for _,cell in ipairs({{west=500,north=600,east=600,south=500},{west=2,north=2,east=1,south=1}})do
+        eq(grid.geometry(grid.defaults(),view,nil,cell).targetFill,nil)
+    end
+    local fills,regular,targetLines,pills,texts=0,0,0,0,0
+    local prefs=grid.defaults()
+    local function font()
+        return {CalcTextSizeA=function(_,size,_,_,text)return {x=#text*size*.36,y=size}end}
+    end
+    local regularFont,bold=font(),font()
+    local list={PathClear=function()end,PathLineTo=function()end,
+        PathFillConvex=function(_,color)eq(color[4],view.kind=='map'and .28 or .24);fills=fills+1 end,
+        AddLine=function(_,_,_,color,width)
+            eq(fills,1)
+            if color[2]==.56 then
+                check(regular>0);eq(width,view.kind=='map'and math.max(3.5,prefs.line_width+2.5)or math.max(2.5,prefs.line_width+1.5))
+                targetLines=targetLines+1
+            else eq(targetLines,0);regular=regular+1 end
+        end,
+        AddRectFilled=function(_,a,b)
+            check(grid.inside(view,a.x,a.y)and grid.inside(view,b.x,b.y))
+            check(grid.inside(view,a.x,b.y)and grid.inside(view,b.x,a.y))
+            pills=pills+1
+        end,
+        AddRect=function(_,_,_,_,rounding,_,width)eq(rounding,4);eq(width,1)end,
+        AddTextFontPtr=function(_,f,size)
+            if f==bold then
+                eq(pills,1)
+                eq(size,view.kind=='map'and math.min(24,math.max(17,math.floor(prefs.font_size*1.45+.5)))or math.min(18,math.max(14,prefs.font_size+2)))
+                texts=texts+1
+            end
+        end}
+    local im={GetBackgroundDrawList=function()return list end,ImVec2=function(x,y)return {x=x,y=y}end,
+        ImVec4=function(...)return {...}end,ColorConvertFloat4ToU32=function(v)return v end}
+    grid.draw(im,regularFont,prefs,view,nil,mark,'Ориентировка на угон с длинным названием района',bold)
+    eq(fills,1);check(targetLines>0);eq(pills,1);eq(texts,2)
+end

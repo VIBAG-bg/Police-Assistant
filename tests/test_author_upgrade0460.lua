@@ -83,6 +83,8 @@ check(not upgrade.prepare(lib,cfg,json,{binds='broken',settings=bundle.settings,
 
 local base='TEST/config/police_assistant_2026'
 local parts=users.partition(lib)
+-- Isolate the historical author transaction from newer migrations on load.
+parts.settings.data.settings.service_rp_defaults0474=true
 local initial={[base..'.ini']=assert(config.serialize(cfg))}
 for k,v in pairs(parts)do initial[base..'_'..k..'.json']=json.encode(v)end
 local function memory()

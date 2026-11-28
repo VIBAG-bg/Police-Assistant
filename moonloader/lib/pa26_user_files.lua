@@ -217,9 +217,50 @@ local function upgradeContextDefaults0473(lib)
     end
     lib.settings.context_rp_defaults0473=true
 end
+local function upgradeCarWheel0474(lib,author)
+    local wheel=author.carWheel0474
+    local settings=lib.settings
+    for key,old in pairs(wheel.previous)do if not equal(settings[key],old)then return end end
+    local found={}
+    for _,b in ipairs(lib.bindings)do
+        local old=wheel.assignments[b.author_ref]
+        if old then
+            if found[old[1]] or b.id~=old[1]or b.wheel_car_visible~=old[2]or b.wheel_car_group~=old[3]
+                or not equal(b.wheel_car_extra_groups or {},old[4])then return end
+            found[b.id]=b
+        elseif b.wheel_car_visible==true or b.wheel_car_visible==nil and b.wheel_visible then return end
+    end
+    for _,id in ipairs(wheel.suspects)do if not found[id]then return end end
+    for key,value in pairs(wheel.current)do settings[key]=model.copy(value)end
+    for _,id in ipairs(wheel.suspects)do
+        found[id].wheel_car_visible,found[id].wheel_car_group=true,'frisk'
+    end
+end
+local function upgradeServiceDefaults0474(lib)
+    local author=require 'pa26_author_rp'
+    local function updateTemplates(current,oldDefaults,defaults)
+        for key,values in pairs(oldDefaults)do
+            for _,old in ipairs(values)do if current[key]==old then current[key]=defaults[key];break end end
+        end
+    end
+    updateTemplates(lib.procedures,author.procedureDefaults0474,require('pa26_procedure_settings').defaults())
+    updateTemplates(lib.vehicle.copilot.templates,author.dispatchDefaults0474,require('pa26_dispatch').defaults)
+    for _,bind in ipairs(lib.bindings)do
+        local old=author.previous0473[bind.author_ref]
+        if old then
+            local stock=author.bindings[tostring(tonumber(bind.author_ref:sub(2)))]
+            if old.script and bind.script==old.script and equal(bind.rp_context,old.rp_context)then bind.script=stock.script end
+            if old.name and bind.name==old.name then bind.name=stock.name end
+        end
+    end
+    if lib.settings.wheel_names.wanted=='Розыск и база КПК'then lib.settings.wheel_names.wanted='Розыск и планшет'end
+    upgradeCarWheel0474(lib,author)
+    lib.settings.service_rp_defaults0474=true
+end
 local function upgradeDefaults(lib)
     if not lib.settings.alert_wheel_defaults0472 then upgradeDefaults0472(lib)end
     if not lib.settings.context_rp_defaults0473 then upgradeContextDefaults0473(lib)end
+    if not lib.settings.service_rp_defaults0474 then upgradeServiceDefaults0474(lib)end
 end
 function UserFiles:load()
     local warnings={};local ok,err=self:recover()
@@ -235,7 +276,7 @@ function UserFiles:load()
             local lib,note=M.combine(parts,self.cfg)
             if lib then
                 self.known=model.copy(parts);for _,kind in ipairs(kinds)do self.raw[kind]=call(self.fs,'read',self:path(kind))or false end
-                if not lib.settings.alert_wheel_defaults0472 or not lib.settings.context_rp_defaults0473 then
+                if not lib.settings.alert_wheel_defaults0472 or not lib.settings.context_rp_defaults0473 or not lib.settings.service_rp_defaults0474 then
                     local upgraded=model.copy(lib)
                     upgradeDefaults(upgraded)
                     local saved,why=self:save(upgraded)

@@ -136,6 +136,7 @@ test_names.extend(['test_manual_chat.lua','test_window_persistence.lua','test_wa
 test_names.append('test_alert_mark0472.lua')
 test_names.append('test_rp_context0473.lua')
 test_names.append('test_combat_hotfix0473.lua')
+test_names.append('test_service0474.lua')
 test_names.extend(['test_editor0370.lua','test_manual_channels.lua'])
 test_names.extend(['test_interior_selection.lua','test_timing0372.lua'])
 test_names.append('test_updater.lua')

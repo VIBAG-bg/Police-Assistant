@@ -181,11 +181,32 @@ function Forms:chooseAppearance(f,mode)
     end
     return nil,'Неизвестный вариант отыгровки.'
 end
+local profileFields={department=true,rank=true,my_name=true,my_lastname=true}
+local function device(f)return f.inVehicle and 'бортовой компьютер'or 'служебный планшет'end
+function Forms:addProfile(values)
+    local p=self.env.profile and self.env.profile()or {}
+    values.department=shared.text(p.department or'',120)or''
+    values.rank=shared.text(p.rank or'',120)or''
+    values.my_name=shared.text(p.name or'',120)or''
+    values.my_lastname=values.my_name:gsub('_',' '):match('%S%s+(%S+)$')or''
+    return values
+end
+local function expandTemplate(text,values,gender,showMissing)
+    local missing,emptyProfile
+    local expanded=core.expandGender(text,gender):gsub('{([a-z_]+)}',function(k)
+        local value=values[k]
+        if value and value~=''then return tostring(value)end
+        if profileFields[k]then emptyProfile=true;return ''end
+        missing=k;return showMissing and '[не заполнено: '..k..']'or ''
+    end)
+    if emptyProfile then expanded=expanded:gsub(' +([,%.!%?;:%*])','%1'):gsub('  +',' '):gsub(' +\n','\n'):gsub(' +$','')end
+    return expanded,missing
+end
 function Forms:values(f)
     if f.kind=='wanted'or f.kind=='wanted_list'then
-        local values={id=f.target and tostring(f.target.id)or '',device=f.inVehicle and 'бортовой компьютер'or 'КПК',
+        local values=self:addProfile({id=f.target and tostring(f.target.id)or '',device=device(f),
             article='',part='',amount='',basis='',ic_name='',passport_number='',appearance='',phone_number='',phone_source='',facts='',
-            game_reason='',game_group='',game_stars='',game_category='',game_item='',ooc_purpose=''}
+            game_reason='',game_group='',game_stars='',game_category='',game_item='',ooc_purpose=''})
         if f.kind=='wanted_list'then return values end
         local row=catalog.byId[f.reason_id];if not row then return nil,'Выберите раздел и причину из игрового списка.'end
         values.amount=tostring(row.stars);values.game_stars=values.amount;values.game_reason=row.title;values.game_group=row.group_title
@@ -208,7 +229,7 @@ function Forms:values(f)
         if not amount or not amount:match('^%d+$')or tonumber(amount)<1 or tonumber(amount)>999999999 then return nil,'Введите целое положительное значение вручную. Проверенной таблицы звёзд/сумм пока нет.'end
         amount=tostring(tonumber(amount))
     end
-    local out={id=tostring(f.target.id),amount=amount}
+    local out=self:addProfile({id=tostring(f.target.id),amount=amount,device=device(f)})
     for _,key in ipairs({'basis','article','part','ic_name','passport_number','phone_number','phone_source'})do
         out[key]=shared.text(f[key]or '',key=='basis'and 240 or 120);if not out[key]then return nil,'Неверный текст: '..key end
     end
@@ -232,10 +253,7 @@ function Forms:preview(f)
     local lines,wire={},{};local rpSignature,textSignature
     local rpSettings,nickname;if self.env.rpSettings then rpSettings,nickname=self.env.rpSettings()end
     local function expand(text)
-        local missing
-        local line=core.expandGender(text,self.state and self.state.gender or(self.env.gender and self.env.gender())):gsub('{([a-z_]+)}',function(k)
-            local v=values[k];if not v or v==''then missing=k;return ''end;return v
-        end)
+        local line,missing=expandTemplate(text,values,self.state and self.state.gender or(self.env.gender and self.env.gender()))
         if missing then return nil,'Заполните поле: '..missing end
         return rp.line(line,self.env.codec,rpSettings,nickname)
     end
@@ -288,6 +306,7 @@ function Forms:draft(f,id)
         phone_number='Номер для пеленгации',phone_source='IC-источник номера'}
     template=template:gsub('{([a-z_]+)}',function(k)
         if k=='id'then return '{id}'end
+        if profileFields[k]then return '{'..k..'}'end
         used[k]=true;return '{param:'..k..'}'
     end)
     local steps={}
@@ -502,15 +521,11 @@ function Forms:templatePreview(template,f)
     local values={}
     for key in pairs(prefs.variables)do values[key]=f and f[key]or ''end
     values.id=f and f.target and tostring(f.target.id)or ''
-    values.device=f and(f.inVehicle and 'бортовой компьютер'or 'КПК')or 'КПК / бортовой компьютер'
+    values.device=f and device(f)or 'служебный планшет / бортовой компьютер'
+    self:addProfile(values)
     local row=f and catalog.byId[f.reason_id]
     if row then values.game_reason=row.title;values.game_group=row.group_title;values.game_stars=tostring(row.stars);values.amount=tostring(row.stars)end
-    local missing=false
-    local text=core.expandGender(template,self.state and self.state.gender or(self.env.gender and self.env.gender())):gsub('{([a-z_]+)}',function(key)
-        local v=values[key]
-        if not v or v==''then missing=true;return '[не заполнено: '..key..']'end
-        return tostring(v):gsub('%s+',' ')
-    end)
-    return text,missing
+    local text,missing=expandTemplate(template,values,self.state and self.state.gender or(self.env.gender and self.env.gender()),true)
+    return text,missing~=nil
 end
 return M

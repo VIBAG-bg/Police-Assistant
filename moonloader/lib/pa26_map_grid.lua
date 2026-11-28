@@ -165,6 +165,66 @@ function M.validView(v)
     end
     return true
 end
+local circle={}
+for i=0,47 do
+    local angle=i*math.pi/24
+    circle[#circle+1]={math.cos(angle),math.sin(angle)}
+end
+local function clipPolygon(points,ax,ay,bx,by)
+    local out={}
+    local previous=points[#points]
+    local dx,dy=bx-ax,by-ay
+    local before=dx*(previous[2]-ay)-dy*(previous[1]-ax)
+    for _,point in ipairs(points)do
+        local side=dx*(point[2]-ay)-dy*(point[1]-ax)
+        if (side>=0)~=(before>=0)then
+            local t=before/(before-side)
+            out[#out+1]={previous[1]+(point[1]-previous[1])*t,previous[2]+(point[2]-previous[2])*t}
+        end
+        if side>=0 then out[#out+1]=point end
+        previous,before=point,side
+    end
+    return out
+end
+local function projectedCell(v,cell)
+    local polygon={}
+    local contained=true
+    for _,corner in ipairs({{cell.west,cell.north},{cell.east,cell.north},{cell.east,cell.south},{cell.west,cell.south}})do
+        local x,y=M.project(v,corner[1],corner[2]);if not x then return end
+        polygon[#polygon+1]={x,y}
+        contained=contained and M.inside(v,x,y,v.ellipse and 2 or 0)
+    end
+    if not contained then
+        local bounds={{v.left,v.top},{v.right,v.top},{v.right,v.bottom},{v.left,v.bottom}}
+        for i,p in ipairs(bounds)do
+            if #polygon<3 then return end
+            local q=bounds[i%4+1]
+            polygon=clipPolygon(polygon,p[1],p[2],q[1],q[2])
+        end
+        local e=v.ellipse
+        if e then
+            -- Inset the inscribed polygon by one pixel for the antialiasing fringe.
+            local rx,ry=e.rx-1,e.ry-1
+            for i,p in ipairs(circle)do
+                if #polygon<3 then return end
+                local q=circle[i%#circle+1]
+                polygon=clipPolygon(polygon,e.cx+p[1]*rx,e.cy+p[2]*ry,e.cx+q[1]*rx,e.cy+q[2]*ry)
+            end
+        end
+    end
+    if #polygon<3 then return end
+    local area=0
+    for i,p in ipairs(polygon)do
+        local q=polygon[i%#polygon+1]
+        area=area+p[1]*q[2]-q[1]*p[2]
+    end
+    if math.abs(area)<.01 then return end
+    -- Dear ImGui expects clockwise winding in screen coordinates.
+    if area<0 then
+        for i=1,math.floor(#polygon/2)do local j=#polygon+1-i;polygon[i],polygon[j]=polygon[j],polygon[i]end
+    end
+    return polygon
+end
 function M.geometry(s,v,current,targetCell,targetLabel)
     local out={lines={},labels={}};if not s.enabled or not M.validView(v)then return out end
     local west,south,east,north=M.bounds(s)
@@ -178,7 +238,9 @@ function M.geometry(s,v,current,targetCell,targetLabel)
         line(current.west,current.north,current.east,current.north,true);line(current.east,current.north,current.east,current.south,true)
         line(current.east,current.south,current.west,current.south,true);line(current.west,current.south,current.west,current.north,true)
     end
-    if targetCell and core.finite(targetCell.west)and core.finite(targetCell.north)and core.finite(targetCell.east)and core.finite(targetCell.south)then
+    if targetCell and core.finite(targetCell.west)and core.finite(targetCell.north)and core.finite(targetCell.east)and core.finite(targetCell.south)
+        and targetCell.west<targetCell.east and targetCell.south<targetCell.north then
+        out.targetFill=projectedCell(v,targetCell)
         line(targetCell.west,targetCell.north,targetCell.east,targetCell.north,false,true);line(targetCell.east,targetCell.north,targetCell.east,targetCell.south,false,true)
         line(targetCell.east,targetCell.south,targetCell.west,targetCell.south,false,true);line(targetCell.west,targetCell.south,targetCell.west,targetCell.north,false,true)
     else targetCell=nil end
@@ -195,7 +257,13 @@ function M.geometry(s,v,current,targetCell,targetLabel)
     if s.labels then
         -- Add the current cell first so the label budget can never hide it.
         if current then label(current.label,(current.west+current.east)/2,(current.north+current.south)/2,true)end
-        if targetCell then label(targetLabel or('УГОН: '..targetCell.label),(targetCell.west+targetCell.east)/2,(targetCell.north+targetCell.south)/2,false,0,-s.font_size*1.4,true)end
+        if out.targetFill then
+            local x,y=0,0
+            for _,p in ipairs(out.targetFill)do x=x+p[1];y=y+p[2]end
+            local short=targetCell.label and 'УГОН: '..targetCell.label or 'УГОН'
+            out.labels[#out.labels+1]={text=targetLabel or short,short=short,
+                x=x/#out.targetFill,y=y/#out.targetFill-s.font_size*1.4,target=true}
+        end
         if cellpx>=math.max(s.min_label_px,s.font_size*3.7)then
             for row=1,#s.row_labels do for col=1,s.columns do
                 if not current or row~=current.row or col~=current.col then
@@ -211,19 +279,68 @@ function M.geometry(s,v,current,targetCell,targetLabel)
     end
     return out
 end
-function M.draw(im,font,s,view,current,targetCell,targetLabel)
+local function pillPosition(v,t,dim)
+    local hw,hh=dim.x/2+7,dim.y/2+4
+    local left,right,top,bottom=v.left+hw,v.right-hw,v.top+hh,v.bottom-hh
+    local e=v.ellipse
+    if e then
+        if hw>=e.rx then return end
+        local maxY=e.ry*math.sqrt(1-(hw/e.rx)^2)-hh
+        top,bottom=math.max(top,e.cy-maxY),math.min(bottom,e.cy+maxY)
+    end
+    if top>bottom then return end
+    local y=math.max(top,math.min(bottom,t.y))
+    if e then
+        local maxX=e.rx*math.sqrt(math.max(0,1-((math.abs(y-e.cy)+hh)/e.ry)^2))-hw
+        left,right=math.max(left,e.cx-maxX),math.min(right,e.cx+maxX)
+    end
+    if left>right then return end
+    return math.max(left,math.min(right,t.x))-dim.x/2,y-dim.y/2
+end
+function M.draw(im,font,s,view,current,targetCell,targetLabel,targetFont)
     local g=M.geometry(s,view,current,targetCell,targetLabel);local list=im.GetBackgroundDrawList();font=font or im.GetFont()
     local rgb=({white={1,1,1},blue={.4,.73,1},gold={1,.73,.35}})[s.theme]
     local function color(alpha,active)return im.ColorConvertFloat4ToU32(im.ImVec4(active and .4 or rgb[1],active and .86 or rgb[2],active and .65 or rgb[3],alpha))end
     local lc,tc,hc=color(s.line_alpha),color(s.label_alpha),color(math.max(s.label_alpha,.8),true)
-    local targetColor=im.ColorConvertFloat4ToU32(im.ImVec4(1,.59,.17,math.max(s.label_alpha,.8)))
     local shadow=im.ColorConvertFloat4ToU32(im.ImVec4(0,0,0,s.label_alpha*.9))
-    for _,l in ipairs(g.lines)do list:AddLine(im.ImVec2(l[1],l[2]),im.ImVec2(l[3],l[4]),l.target and targetColor or l.active and hc or lc,(l.active or l.target)and s.line_width+1 or s.line_width)end
+    if g.targetFill then
+        list:PathClear()
+        for _,p in ipairs(g.targetFill)do list:PathLineTo(im.ImVec2(p[1],p[2]))end
+        list:PathFillConvex(im.ColorConvertFloat4ToU32(im.ImVec4(1,.54,.10,view.kind=='map'and .28 or .24)))
+    end
+    for _,l in ipairs(g.lines)do if not l.target then
+        list:AddLine(im.ImVec2(l[1],l[2]),im.ImVec2(l[3],l[4]),l.active and hc or lc,l.active and s.line_width+1 or s.line_width)
+    end end
+    local targetColor=im.ColorConvertFloat4ToU32(im.ImVec4(1,.56,.10,.96))
+    local borderWidth=view.kind=='map'and math.max(3.5,s.line_width+2.5)or math.max(2.5,s.line_width+1.5)
+    for _,l in ipairs(g.lines)do if l.target then
+        list:AddLine(im.ImVec2(l[1],l[2]),im.ImVec2(l[3],l[4]),targetColor,borderWidth)
+    end end
+    local target
     for _,t in ipairs(g.labels)do
-        local dim=font:CalcTextSizeA(s.font_size,100000,0,t.text);local x,y=t.x-dim.x/2,t.y-dim.y/2
-        if M.inside(view,x,y,1)and M.inside(view,x+dim.x,y+dim.y,1)then
-            list:AddTextFontPtr(font,s.font_size,im.ImVec2(x+1,y+1),shadow,t.text)
-            list:AddTextFontPtr(font,s.font_size,im.ImVec2(x,y),t.target and targetColor or t.active and hc or tc,t.text)
+        if t.target then target=t
+        else
+            local dim=font:CalcTextSizeA(s.font_size,100000,0,t.text);local x,y=t.x-dim.x/2,t.y-dim.y/2
+            if M.inside(view,x,y,1)and M.inside(view,x+dim.x,y+dim.y,1)then
+                list:AddTextFontPtr(font,s.font_size,im.ImVec2(x+1,y+1),shadow,t.text)
+                list:AddTextFontPtr(font,s.font_size,im.ImVec2(x,y),t.active and hc or tc,t.text)
+            end
+        end
+    end
+    if target then
+        targetFont=targetFont or font
+        local size=view.kind=='map'and math.min(24,math.max(17,math.floor(s.font_size*1.45+.5)))or math.min(18,math.max(14,s.font_size+2))
+        for _,value in ipairs({target.text,target.short,'УГОН'})do
+            local dim=targetFont:CalcTextSizeA(size,100000,0,value)
+            local x,y=pillPosition(view,target,dim)
+            if x then
+                local first,last=im.ImVec2(x-6,y-3),im.ImVec2(x+dim.x+6,y+dim.y+3)
+                list:AddRectFilled(first,last,im.ColorConvertFloat4ToU32(im.ImVec4(.05,.07,.11,.80)),4)
+                list:AddRect(first,last,im.ColorConvertFloat4ToU32(im.ImVec4(1,.56,.10,.85)),4,0,1)
+                list:AddTextFontPtr(targetFont,size,im.ImVec2(x+1,y+1),im.ColorConvertFloat4ToU32(im.ImVec4(0,0,0,.9)),value)
+                list:AddTextFontPtr(targetFont,size,im.ImVec2(x,y),im.ColorConvertFloat4ToU32(im.ImVec4(1,.72,.24,1)),value)
+                break
+            end
         end
     end
     return #g.lines,#g.labels

@@ -14,6 +14,7 @@ local definitions={
 }
 M.profiles={compact={'citizen','detention','wanted','service'},
     extended={'citizen','detention','wanted','service','leadership','custom'},
+    seven={'citizen','detention','frisk','wanted','service','leadership','custom'},
     full={'citizen','documents','detention','frisk','wanted','service','leadership','custom'}}
 M.systemRows={{'sos','SOS'},{'shots','Shots fired'},{'code0','CODE 0'},{'assist-megaphone','Мегафон'},
     {'assist-traffic-nearest','Начать 10-55 с ближайшим авто'},
@@ -57,7 +58,8 @@ local aliases={['гражданин']='citizen',['общение']='citizen',['�
 function M.groupFor(binding,profile)
     local group=binding.wheel_group
     if not group or group=='auto' then group=aliases[model.casefold(binding.category):match('^%s*(.-)%s*$')] or 'custom' end
-    if profile~='full' then if group=='documents' then group='citizen' elseif group=='frisk' then group='detention' end end
+    if profile~='full'and group=='documents'then group='citizen' end
+    if profile~='full'and profile~='seven'and group=='frisk'then group='detention' end
     if profile=='compact' and (group=='leadership' or group=='custom') then group='service' end
     return definitions[group] and group or 'service'
 end
@@ -215,7 +217,7 @@ function M.sameRoute(a,b)
 end
 function M.layout(width,height,count)
     if not core.finite(width) or not core.finite(height) or not M.profiles.compact or
-        (count~=4 and count~=6 and count~=8) then return nil end
+        (count~=4 and count~=6 and count~=7 and count~=8) then return nil end
     local scale=math.min(1,(width-32)/740,(height-32)/760)
     if scale<.55 then return nil end
     local w,h=740*scale,760*scale
@@ -386,8 +388,8 @@ function M.draw(im,layout,catalog,nav,info,fonts)
         end end
         local middle=(first+last)/2
         local x,y=math.cos(middle)*129,math.sin(middle)*129
-        local maxWrap=layout.count==4 and 118 or layout.count==6 and 96 or 76
-        local name=icons.wheel[cat.id]
+        local maxWrap=layout.count==4 and 118 or layout.count==6 and 96 or layout.count==7 and 84 or 76
+        local name=catalog.scope=='car'and cat.id=='frisk'and'handcuffs'or icons.wheel[cat.id]
         local size,extent,text,wrap,offset
         if info.icons~=false and scale>=.72 and icons.owner==im and icons.get(name) and
             cornersFit(x,y-12,18,18,82,176,middle,layout.step)then
